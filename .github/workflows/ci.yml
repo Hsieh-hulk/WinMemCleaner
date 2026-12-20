@@ -1,0 +1,16 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build WinMemCleaner.sln -c Release
+      - run: dotnet test WinMemCleaner.sln -c Release --no-build
+      - run: dotnet format WinMemCleaner.sln --verify-no-changes

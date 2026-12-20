@@ -40,6 +40,13 @@ if (-not $Version) {
     }
 }
 
+$xmlProj = [xml](Get-Content -LiteralPath $project -Raw)
+$company = ($xmlProj.Project.PropertyGroup.Company | Where-Object { $_ } | Select-Object -First 1)
+$copyright = ($xmlProj.Project.PropertyGroup.Copyright | Where-Object { $_ } | Select-Object -First 1)
+if (-not $company -or $company -eq 'WinMemCleaner' -or -not $copyright -or $copyright -match '\bWinMemCleaner$') {
+    throw "Company/Copyright in $project are still placeholders; set real values before publishing."
+}
+
 if (-not $SkipVerify) {
     & (Join-Path $PSScriptRoot 'verify.ps1')
     if ($LASTEXITCODE -ne 0) {
@@ -91,6 +98,11 @@ if ($SignThumbprint) {
     & $signtool.Source sign /sha1 $SignThumbprint /fd SHA256 /tr $TimestampUrl /td SHA256 $exe
     if ($LASTEXITCODE -ne 0) {
         throw "signtool failed (exit code $LASTEXITCODE)"
+    }
+
+    & $signtool.Source verify /pa $exe
+    if ($LASTEXITCODE -ne 0) {
+        throw "signtool verify /pa failed (exit code $LASTEXITCODE)"
     }
 }
 

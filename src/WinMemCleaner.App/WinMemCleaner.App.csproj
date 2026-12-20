@@ -13,9 +13,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Version>1.0.0</Version>
     <Product>WinMemCleaner</Product>
-    <Company>WinMemCleaner</Company>
+    <Company>hsieh_hulk</Company>
     <Description>Lightweight Windows memory cleaner and monitor</Description>
-    <Copyright>Copyright (c) 2026 WinMemCleaner</Copyright>
+    <Copyright>Copyright (c) 2026 hsieh_hulk</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
