@@ -118,3 +118,14 @@ dotnet run --project src/WinMemCleaner.Cli -- clean --actions lowpriority,modifi
 - 因為連續執行,標準與深度的起始狀態受前一次影響,數據不能直接互相比較。
 
 填完後再決定 `CleanPresets.cs` 與 `AppSettings.CleanActions` 預設,並同步更新對應測試。
+
+## 7. 已由單元測試模擬的部分(2026-12-20,206 個測試通過)
+
+下列用假 API 與假時鐘驗證邏輯,**不等於**真機驗證;真機項目仍依上面各節手動做。
+
+| 項目 | 測試 | 涵蓋 | 未涵蓋 |
+|---|---|---|---|
+| B 定時清理 | `Schedule_ThirtyMinutesAtOneMinute_CleansOncePerMinuteWithoutPressure` | 30 分鐘、每 1 分鐘 → 剛好 30 次,不依賴記憶體壓力 | 真實清理的效果與資源增長 |
+| C 睡眠喚醒 | `Resume_*`(3 個) | 喚醒後重設計時器,不會立即補跑過期排程;閾值進度被捨棄後仍可再觸發;沒有 Reset 時會誤觸發(說明為何要 Reset) | `PowerModeChanged` 事件本身、實際睡眠 |
+| 路徑漂移 / 工作遺失 / 殘留 | `Decide_*`(StartupTaskDefinitionTests) | 路徑相符不動作、路徑不符/工作不存在重建、設定關閉移除、XML 壞掉重建、重建後再對帳為 no-op | 實際 `schtasks` 呼叫、搬移資料夾、重開機 |
+| 匯入/匯出 | 見第 3 節 | 資料與驗證邏輯 | 對話框與提示視窗 |

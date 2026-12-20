@@ -81,6 +81,57 @@ public class StartupTaskDefinitionTests
         Assert.False(StartupTaskDefinition.SamePath("C:\\bad\0path.exe", @"C:\Tools\App.exe"));
     }
 
+    private const string Exe = @"D:\新位置\WinMemCleaner.exe";
+    private const string OldExe = @"C:\Old Folder\WinMemCleaner.exe";
+
+    private static string XmlFor(string exe) => StartupTaskDefinition.BuildXml(exe, @"PC\user");
+
+    [Fact]
+    public void Decide_PathMatches_DoesNothing()
+    {
+        Assert.Equal(StartupReconcileAction.None, StartupTaskDefinition.Decide(true, true, XmlFor(Exe), Exe));
+        Assert.Equal(StartupReconcileAction.None, StartupTaskDefinition.Decide(true, true, XmlFor(Exe.ToUpperInvariant()), Exe));
+    }
+
+    [Fact]
+    public void Decide_PathDrifted_RecreatesTask()
+    {
+        Assert.Equal(StartupReconcileAction.CreateDrifted, StartupTaskDefinition.Decide(true, true, XmlFor(OldExe), Exe));
+    }
+
+    [Fact]
+    public void Decide_TaskMissing_CreatesTask()
+    {
+        Assert.Equal(StartupReconcileAction.CreateMissing, StartupTaskDefinition.Decide(true, false, null, Exe));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not xml")]
+    [InlineData("<Task xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"/>")]
+    public void Decide_UnreadableExistingTask_RecreatesTask(string xml)
+    {
+        Assert.Equal(StartupReconcileAction.CreateDrifted, StartupTaskDefinition.Decide(true, true, xml, Exe));
+    }
+
+    [Fact]
+    public void Decide_SettingOff_RemovesOnlyExistingTask()
+    {
+        Assert.Equal(StartupReconcileAction.Remove, StartupTaskDefinition.Decide(false, true, XmlFor(Exe), Exe));
+        Assert.Equal(StartupReconcileAction.None, StartupTaskDefinition.Decide(false, false, null, Exe));
+    }
+
+    [Fact]
+    public void Decide_AfterRecreate_IsStable()
+    {
+        // Simulates move -> start -> reconcile -> restart: the second pass must be a no-op.
+        var first = StartupTaskDefinition.Decide(true, true, XmlFor(OldExe), Exe);
+        var second = StartupTaskDefinition.Decide(true, true, XmlFor(Exe), Exe);
+
+        Assert.Equal(StartupReconcileAction.CreateDrifted, first);
+        Assert.Equal(StartupReconcileAction.None, second);
+    }
+
     [Fact]
     public void BuildXml_RejectsEmptyArguments()
     {

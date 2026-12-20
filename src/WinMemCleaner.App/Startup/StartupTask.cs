@@ -49,33 +49,25 @@ internal static class StartupTask
         try
         {
             var query = Run("/Query", "/TN", TaskName, "/XML");
-            if (!wanted)
-            {
-                if (!query.Ok)
-                {
-                    return (true, null);
-                }
-
-                var removed = Delete();
-                return (removed.Ok, removed.Ok ? "開機啟動已關閉,已移除殘留的排程工作" : $"移除殘留排程工作失敗:{removed.Message}");
-            }
-
             var exe = Environment.ProcessPath;
-            if (string.IsNullOrEmpty(exe))
+            if (wanted && string.IsNullOrEmpty(exe))
             {
                 return (false, "無法取得程式路徑,略過開機啟動對帳");
             }
 
-            if (query.Ok
-                && StartupTaskDefinition.TryGetCommand(query.Message, out var command)
-                && StartupTaskDefinition.SamePath(command, exe))
+            switch (StartupTaskDefinition.Decide(wanted, query.Ok, query.Message, exe ?? string.Empty))
             {
-                return (true, null);
+                case StartupReconcileAction.Remove:
+                    var removed = Delete();
+                    return (removed.Ok, removed.Ok ? "開機啟動已關閉,已移除殘留的排程工作" : $"移除殘留排程工作失敗:{removed.Message}");
+                case StartupReconcileAction.CreateMissing:
+                case StartupReconcileAction.CreateDrifted:
+                    var created = Create();
+                    var reason = query.Ok ? "排程工作路徑與目前程式不符" : "排程工作不存在";
+                    return (created.Ok, created.Ok ? $"{reason},已重新建立開機啟動工作" : $"{reason},重新建立失敗:{created.Message}");
+                default:
+                    return (true, null);
             }
-
-            var created = Create();
-            var reason = query.Ok ? "排程工作路徑與目前程式不符" : "排程工作不存在";
-            return (created.Ok, created.Ok ? $"{reason},已重新建立開機啟動工作" : $"{reason},重新建立失敗:{created.Message}");
         }
         catch (Exception ex)
         {

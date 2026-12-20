@@ -2,6 +2,14 @@ using System.Xml.Linq;
 
 namespace WinMemCleaner.Core.Services;
 
+public enum StartupReconcileAction
+{
+    None,
+    Remove,
+    CreateMissing,
+    CreateDrifted,
+}
+
 /// <summary>
 /// Pure helpers for the logon scheduled task (no Win32, no process calls). The task is imported from XML because
 /// <c>schtasks /Create</c> flags cannot clear the default 72-hour execution limit or the battery restrictions,
@@ -76,6 +84,27 @@ public static class StartupTaskDefinition
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Decides what startup reconciliation must do. <paramref name="taskXml"/> is the exported XML of the existing
+    /// task (null or empty when the task does not exist).
+    /// </summary>
+    public static StartupReconcileAction Decide(bool wanted, bool taskExists, string? taskXml, string exePath)
+    {
+        if (!wanted)
+        {
+            return taskExists ? StartupReconcileAction.Remove : StartupReconcileAction.None;
+        }
+
+        if (!taskExists)
+        {
+            return StartupReconcileAction.CreateMissing;
+        }
+
+        return TryGetCommand(taskXml, out var command) && SamePath(command, exePath)
+            ? StartupReconcileAction.None
+            : StartupReconcileAction.CreateDrifted;
     }
 
     /// <summary>Case-insensitive comparison of two executable paths after full-path normalization.</summary>

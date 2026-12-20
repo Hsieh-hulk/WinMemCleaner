@@ -153,6 +153,100 @@ public class AutoCleanCoordinatorTests
         Assert.Null(ex);
     }
 
+    private static AppSettings ScheduleSettings(int minutes, int cooldown = 0) => AppSettings.Default with
+    {
+        CleanActions = CleanActions.Standby,
+        AutoClean = new AutoCleanSettings
+        {
+            ScheduleEnabled = true,
+            ScheduleMinutes = minutes,
+            CooldownSeconds = cooldown,
+        },
+    };
+
+    // Polls once per simulated second, like the monitor's 1-2 s timer, with normal (50%) usage.
+    private void RunSeconds(MemoryMonitorService monitor, int seconds)
+    {
+        for (var i = 0; i < seconds; i++)
+        {
+            _clock.AdvanceSeconds(1);
+            monitor.PollOnce();
+        }
+    }
+
+    [Fact]
+    public void Schedule_ThirtyMinutesAtOneMinute_CleansOncePerMinuteWithoutPressure()
+    {
+        var (coordinator, monitor, triggers) = Create(ScheduleSettings(minutes: 1));
+        using var _1 = monitor;
+        using var _2 = coordinator;
+
+        RunSeconds(monitor, 30 * 60);
+
+        Assert.Equal(30, triggers.Count);
+        Assert.All(triggers, t => Assert.Equal(CleanTrigger.Scheduled, t));
+        Assert.Equal(30, _api.Calls.Count(c => c == "Standby"));
+    }
+
+    [Fact]
+    public void Resume_AfterLongSleep_DoesNotCleanImmediatelyAndSchedulePicksUpAgain()
+    {
+        var (coordinator, monitor, triggers) = Create(ScheduleSettings(minutes: 10));
+        using var _1 = monitor;
+        using var _2 = coordinator;
+        RunSeconds(monitor, 5 * 60);
+
+        // Sleep for two hours: no polls happen, the wall clock jumps. Resume resets the timers.
+        _clock.Advance(TimeSpan.FromHours(2));
+        coordinator.Reset();
+        monitor.Reset();
+        RunSeconds(monitor, 9 * 60);
+
+        Assert.Empty(triggers);
+
+        RunSeconds(monitor, 61);
+
+        Assert.Equal(new[] { CleanTrigger.Scheduled }, triggers);
+    }
+
+    [Fact]
+    public void Resume_WithoutReset_WouldFireStaleScheduleImmediately()
+    {
+        var (coordinator, monitor, triggers) = Create(ScheduleSettings(minutes: 10));
+        using var _1 = monitor;
+        using var _2 = coordinator;
+        RunSeconds(monitor, 5 * 60);
+
+        _clock.Advance(TimeSpan.FromHours(2));
+        monitor.PollOnce();
+
+        // Documents why the PowerModeChanged handler must call Reset on resume.
+        Assert.Equal(new[] { CleanTrigger.Scheduled }, triggers);
+    }
+
+    [Fact]
+    public void Resume_ThresholdProgressBeforeSleep_IsDiscardedButStillTriggersAfterwards()
+    {
+        var (coordinator, monitor, triggers) = Create(ThresholdSettings());
+        using var _1 = monitor;
+        using var _2 = coordinator;
+        PollHigh(monitor);
+        _clock.AdvanceSeconds(4);
+        PollHigh(monitor);
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        coordinator.Reset();
+        monitor.Reset();
+        PollHigh(monitor);
+
+        Assert.Empty(triggers);
+
+        _clock.AdvanceSeconds(5);
+        PollHigh(monitor);
+
+        Assert.Equal(new[] { CleanTrigger.Threshold }, triggers);
+    }
+
     [Fact]
     public void Dispose_StopsReactingToSnapshots()
     {
