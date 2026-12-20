@@ -139,6 +139,40 @@ public class CleanResultFormatterTests
         Assert.Equal("淨釋放 -1.0 GB · 0.8 秒 · 1/2 項成功", CleanResultFormatter.Summary(result));
     }
 
+    private static CleanResult WithStandby(long? before, long? after) =>
+        new(
+            new MemorySnapshot(16_000_000_000, 8_000_000_000, 0, 0, 0, before),
+            new MemorySnapshot(16_000_000_000, 8_034_000_000, 0, 0, 0, after),
+            TimeSpan.FromMilliseconds(480),
+            new[] { new CleanStepResult(CleanActions.Standby, NativeResult.Ok()) });
+
+    [Fact]
+    public void Summary_StandbyClearedAboveThreshold_MentionsIt()
+    {
+        var summary = CleanResultFormatter.Summary(WithStandby(4L << 30, 0));
+
+        Assert.EndsWith(" · 另清除 Standby 4.0 GB", summary);
+    }
+
+    [Theory]
+    [InlineData(4L << 30, 4L << 30)]
+    [InlineData(100L << 20, 60L << 20)]
+    [InlineData(1L << 30, 2L << 30)]
+    [InlineData(null, 0L)]
+    [InlineData(4L << 30, null)]
+    public void Summary_StandbyUnchangedSmallGrownOrUnknown_HasNoStandbyNote(long? before, long? after)
+    {
+        Assert.DoesNotContain("Standby", CleanResultFormatter.Summary(WithStandby(before, after)));
+    }
+
+    [Fact]
+    public void StandbyClearedBytes_IsBeforeMinusAfter_OrNullWhenUnknown()
+    {
+        Assert.Equal(300L, WithStandby(500, 200).StandbyClearedBytes);
+        Assert.Null(WithStandby(null, 200).StandbyClearedBytes);
+        Assert.Null(WithStandby(500, null).StandbyClearedBytes);
+    }
+
     [Fact]
     public void StepLine_ShowsFailureCode()
     {

@@ -63,6 +63,14 @@ public sealed record CleanResult(
 {
     public long FreedBytes => After.AvailablePhysical - Before.AvailablePhysical;
 
+    /// <summary>
+    /// How much the Standby list shrank. Windows counts Standby as available, so purging it barely changes
+    /// <see cref="FreedBytes"/>. Null when either snapshot could not read Standby.
+    /// </summary>
+    public long? StandbyClearedBytes => Before.StandbyBytes is { } before && After.StandbyBytes is { } after
+        ? before - after
+        : null;
+
     public bool AllSucceeded => Steps.All(s => s.Result.Success);
 }
 

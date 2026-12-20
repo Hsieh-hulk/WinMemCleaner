@@ -5,12 +5,18 @@ namespace WinMemCleaner.Core.Presentation;
 
 public static class CleanResultFormatter
 {
+    /// <summary>Smaller Standby changes are normal background noise and are not mentioned.</summary>
+    public const long StandbyNoteMinBytes = 64L << 20;
+
     public static string Summary(CleanResult result)
     {
         var ok = result.Steps.Count(s => s.Result.Success);
-        return $"淨釋放 {ByteFormatter.Format(result.FreedBytes)} · "
-               + $"{result.Elapsed.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture)} 秒 · "
-               + $"{ok}/{result.Steps.Count} 項成功";
+        var text = $"淨釋放 {ByteFormatter.Format(result.FreedBytes)} · "
+                   + $"{result.Elapsed.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture)} 秒 · "
+                   + $"{ok}/{result.Steps.Count} 項成功";
+        return result.StandbyClearedBytes is { } standby && standby >= StandbyNoteMinBytes
+            ? $"{text} · 另清除 Standby {ByteFormatter.Format(standby)}"
+            : text;
     }
 
     public static string StepLine(CleanStepResult step)
