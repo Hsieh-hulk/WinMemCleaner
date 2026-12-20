@@ -12,7 +12,7 @@ internal sealed class SettingsForm : Form
         public override string ToString() => IsDefault ? $"{Name}(預設)" : Name;
     }
 
-    private readonly AppSettings _original;
+    private AppSettings _original;
     private AppSettings _working;
 
     // General
@@ -65,8 +65,14 @@ internal sealed class SettingsForm : Form
             Height = 44,
             Padding = new Padding(8),
         };
+        var import = new Button { Text = "匯入…", Width = 80 };
+        var export = new Button { Text = "匯出…", Width = 80 };
+        import.Click += (_, _) => ImportSettings();
+        export.Click += (_, _) => ExportSettings();
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
+        buttons.Controls.Add(export);
+        buttons.Controls.Add(import);
         AcceptButton = ok;
         CancelButton = cancel;
 
@@ -141,11 +147,11 @@ internal sealed class SettingsForm : Form
 
         Row(_autoEnabled, null, string.Empty);
         Row(_thresholdEnabled, null, string.Empty);
-        Row(L("使用率達到"), _thresholdPercent, "%");
-        Row(L("且持續"), _thresholdSeconds, "秒");
+        Row(L("使用率達到"), _thresholdPercent, "%(範圍 50–99)");
+        Row(L("且持續"), _thresholdSeconds, "秒(範圍 1–3600)");
         Row(_scheduleEnabled, null, string.Empty);
-        Row(L("每隔"), _scheduleMinutes, "分鐘");
-        Row(new Label { Text = "兩次清理最短間隔(冷卻)", AutoSize = true, Margin = new Padding(3, 12, 3, 0) }, _cooldownSeconds, "秒");
+        Row(L("每隔"), _scheduleMinutes, "分鐘(範圍 1–1440)");
+        Row(new Label { Text = "兩次清理最短間隔(冷卻)", AutoSize = true, Margin = new Padding(3, 12, 3, 0) }, _cooldownSeconds, "秒(範圍 0–3600)");
         page.Controls.Add(grid);
         return page;
     }
@@ -187,8 +193,54 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
+    private void ImportSettings()
+    {
+        using var dialog = new OpenFileDialog { Filter = "設定檔 (*.json)|*.json|所有檔案 (*.*)|*.*", Title = "匯入設定" };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var reader = new SettingsService(dialog.FileName);
+        var imported = reader.Load();
+        if (reader.LastLoadError is { } error)
+        {
+            MessageBox.Show(this, $"無法匯入,目前設定未變更:\n{error}", "匯入設定", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        // Loaded into the form only; nothing is applied until the user presses OK.
+        _original = imported;
+        _working = imported;
+        LoadValues(imported);
+        RefreshExclusions();
+        MessageBox.Show(this, "已載入匯入的設定,按「確定」後才會套用。", "匯入設定", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    private void ExportSettings()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Filter = "設定檔 (*.json)|*.json",
+            Title = "匯出設定",
+            FileName = "WinMemCleaner-settings.json",
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var writer = new SettingsService(dialog.FileName);
+        writer.Update(Collect());
+        if (!writer.Save())
+        {
+            MessageBox.Show(this, $"匯出失敗:\n{writer.LastSaveError}", "匯出設定", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
     private void LoadValues(AppSettings s)
     {
+        _hotkeyText = s.General.Hotkey;
         _startWithWindows.Checked = s.General.StartWithWindows;
         _minimizeToTray.Checked = s.General.MinimizeToTray;
         _hotkeyEnabled.Checked = s.General.HotkeyEnabled;
