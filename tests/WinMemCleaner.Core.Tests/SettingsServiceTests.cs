@@ -220,4 +220,150 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.False(service.Import(FilePath("missing.json")));
         Assert.Equal(new[] { "keepme" }, service.Current.UserExclusions);
     }
+
+    [Fact]
+    public void Export_WritesReadableJsonWithEnumNames()
+    {
+        var source = Create();
+        source.Update(AppSettings.Default with { CleanActions = CleanActions.All });
+        var exportPath = FilePath("export.json");
+
+        Assert.True(source.Export(exportPath));
+
+        var text = File.ReadAllText(exportPath);
+        using var doc = System.Text.Json.JsonDocument.Parse(text);
+        Assert.Equal(System.Text.Json.JsonValueKind.String, doc.RootElement.GetProperty("CleanActions").ValueKind);
+        Assert.Equal("All", doc.RootElement.GetProperty("CleanActions").GetString());
+        Assert.Contains(Environment.NewLine, text);
+        Assert.False(File.Exists(exportPath + ".tmp"));
+    }
+
+    [Fact]
+    public void Export_DoesNotChangeCurrentOrSettingsFile()
+    {
+        var service = Create();
+        service.Update(AppSettings.Default.AddExclusion("game"));
+        Assert.True(service.Save());
+        var before = File.ReadAllText(FilePath());
+
+        Assert.True(service.Export(FilePath("copy.json")));
+
+        Assert.Equal(before, File.ReadAllText(FilePath()));
+        Assert.Equal(new[] { "game" }, service.Current.UserExclusions);
+    }
+
+    [Fact]
+    public void Export_ToUnwritableLocation_ReturnsFalseWithoutThrowing()
+    {
+        var service = Create();
+        var blocker = FilePath("blocker");
+        File.WriteAllText(blocker, "x");
+
+        // A directory path as the target, and a "directory" that is really a file: both must fail cleanly.
+        Directory.CreateDirectory(FilePath("asdir"));
+        Assert.False(service.Export(FilePath("asdir")));
+        Assert.NotNull(service.LastSaveError);
+        Assert.False(service.Export(Path.Combine(blocker, "child.json")));
+        Assert.NotNull(service.LastSaveError);
+        Assert.False(service.Export(new string('a', 400) + ":?*.json"));
+        Assert.NotNull(service.LastSaveError);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("null")]
+    [InlineData("not json at all")]
+    [InlineData("[1,2,3]")]
+    [InlineData("{ \"CleanActions\": \"Bogus\" }")]
+    public void Import_InvalidContent_KeepsCurrentAndReportsError(string content)
+    {
+        var service = Create();
+        service.Update(AppSettings.Default.AddExclusion("keepme") with { PollIntervalMs = 1100 });
+        var path = FilePath("bad.json");
+        File.WriteAllText(path, content);
+
+        Assert.False(service.Import(path));
+
+        Assert.NotNull(service.LastLoadError);
+        Assert.Equal(new[] { "keepme" }, service.Current.UserExclusions);
+        Assert.Equal(1100, service.Current.PollIntervalMs);
+    }
+
+    [Fact]
+    public void Import_BinaryFile_KeepsCurrentAndDoesNotThrow()
+    {
+        var service = Create();
+        service.Update(AppSettings.Default.AddExclusion("keepme"));
+        var path = FilePath("image.json");
+        File.WriteAllBytes(path, new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0xFF, 0xFE });
+
+        Assert.False(service.Import(path));
+        Assert.Equal(new[] { "keepme" }, service.Current.UserExclusions);
+    }
+
+    [Fact]
+    public void Import_BuiltInExclusions_AreNotKeptAsUserItems()
+    {
+        var path = FilePath("withdefaults.json");
+        File.WriteAllText(
+            path,
+            "{ \"UserExclusions\": [ \"explorer\", \"DWM.EXE\", \"System\", \"Registry\", \"game.exe\", \"Game\" ] }");
+        var service = Create();
+
+        Assert.True(service.Import(path));
+
+        Assert.Equal(new[] { "game" }, service.Current.UserExclusions);
+        Assert.Contains("explorer.exe", service.Current.EffectiveExclusions, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Import_OutOfRangeAndBadHotkey_AreSanitized()
+    {
+        var path = FilePath("odd.json");
+        File.WriteAllText(
+            path,
+            "{ \"PollIntervalMs\": 5, \"AutoClean\": { \"ThresholdPercent\": 5, \"CooldownSeconds\": -3 }, \"General\": { \"Hotkey\": \"Banana\" } }");
+        var service = Create();
+
+        Assert.True(service.Import(path));
+
+        Assert.Equal(AppSettings.MinPollIntervalMs, service.Current.PollIntervalMs);
+        Assert.Equal(50, service.Current.AutoClean.ThresholdPercent);
+        Assert.Equal(0, service.Current.AutoClean.CooldownSeconds);
+        Assert.Equal(AppSettings.Default.General.Hotkey, service.Current.General.Hotkey);
+    }
+
+    [Fact]
+    public void ExportThenImport_PreservesEveryField()
+    {
+        var original = AppSettings.Default.AddExclusion("game").AddExclusion("中文程式") with
+        {
+            PollIntervalMs = 1200,
+            CleanActions = CleanActions.All,
+            AutoClean = new AutoCleanSettings
+            {
+                Enabled = true,
+                ThresholdPercent = 77,
+                ThresholdSeconds = 9,
+                ScheduleEnabled = true,
+                ScheduleMinutes = 15,
+                CooldownSeconds = 120,
+            },
+            General = new GeneralSettings { StartWithWindows = true, MinimizeToTray = false, HotkeyEnabled = false },
+        };
+        var source = Create();
+        source.Update(original);
+        var path = FilePath("full.json");
+        Assert.True(source.Export(path));
+
+        var target = Create("other.json");
+        Assert.True(target.Import(path));
+
+        Assert.Equal(original.PollIntervalMs, target.Current.PollIntervalMs);
+        Assert.Equal(original.CleanActions, target.Current.CleanActions);
+        Assert.Equal(original.AutoClean, target.Current.AutoClean);
+        Assert.Equal(original.General, target.Current.General);
+        Assert.Equal(original.UserExclusions, target.Current.UserExclusions);
+    }
 }
