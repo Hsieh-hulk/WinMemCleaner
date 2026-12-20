@@ -30,14 +30,21 @@ Claude 只跑建置與單元測試。以下項目會真的啟動程式或清理�
 - [ ] `scripts\Remove-Startup.ps1` 在系統管理員 PowerShell 可獨立刪除工作;`-RemoveData` 會把 `%AppData%\WinMemCleaner` 移到資源回收筒
 - 路徑含非 ASCII 字元(如中文資料夾)時,`schtasks /Query /XML` 輸出的編碼可能使比對不符,結果是每次啟動重建一次工作(無害);若發生請回報,再改成其他比對方式
 
-## 3. 設定視窗:匯入/匯出(M3 遺留,從未手動驗證)
+## 3. 設定視窗:匯入/匯出(M3 遺留)
 
-- [ ] 匯出到桌面 → 開檔確認是可讀 JSON(列舉為名稱字串)
-- [ ] 改幾個值(閾值、排除清單、快捷鍵)→ 匯入先前匯出的檔 → UI 全部恢復,儲存後 `settings.json` 一致
-- [ ] 匯入:壞 JSON、空檔、非 JSON 檔 → 有明確提示,目前設定不變
-- [ ] 匯入/匯出對話框按取消 → 無任何變化
-- [ ] 匯出到無權限路徑(如 `C:\Windows\System32`)→ 有提示、不閃退
-- [ ] 匯入含預設排除項(`explorer`、`dwm`)的檔 → 不會變成可移除的使用者項目
+資料與驗證邏輯已由單元測試涵蓋(`SettingsServiceTests`,2026-12-20,194 個測試通過);對話框與 UI 本身仍需手動(標「手動」)。
+
+- [x] 匯出是可讀 JSON、列舉為名稱字串(測試 `Export_WritesReadableJsonWithEnumNames`)
+- [ ] 手動:匯出到桌面後開檔確認
+- [x] 匯出→匯入全部欄位一致(`ExportThenImport_PreservesEveryField`)
+- [ ] 手動:改值後匯入,UI 全部恢復,按確定後 `settings.json` 一致
+- [x] 匯入壞 JSON、空檔、純空白、null、陣列、非法列舉、二進位檔 → 回傳 false、設定不變、不拋例外
+- [ ] 手動:上述情況的提示視窗文字
+- [ ] 手動:對話框按取消 → 無任何變化
+- [x] 匯出到不可寫位置(目錄路徑、檔案當資料夾、非法字元)→ 回傳 false、有錯誤訊息、不拋例外
+- [ ] 手動:`C:\Windows\System32` 的提示視窗
+- [x] 匯入含 `explorer`、`dwm`、`System`、`Registry` 的檔 → 不會留成使用者項目,仍有效排除
+- [x] 匯入超出範圍值與無效快捷鍵 → 被修正為合法值
 
 ## 4. 邊界與穩定性
 
@@ -53,15 +60,15 @@ Claude 只跑建置與單元測試。以下項目會真的啟動程式或清理�
 準備:以系統管理員啟動 App,另開**系統管理員 PowerShell**:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\Watch-Process.ps1 -DurationHours 9
+powershell -ExecutionPolicy Bypass -File scripts\Watch-Process.ps1 -DurationHours 2
 ```
 
 腳本每 30 秒寫一列 CSV(預設在 `%TEMP%\WinMemCleaner-soak-*.csv`):PrivateMB、WorkingSetMB、Handles、Threads、GdiObjects、UserObjects、CpuPercent。
 
 | 情境 | 設定 | 時間 |
 |---|---|---|
-| A 純閒置 | 預設設定,不手動操作 | 8 h(暖機 1 h 後開始計) |
-| B 自動清理 | 定時 1 分鐘 + 輕量模式(**會真的清理**) | 1–2 h |
+| A 純閒置 | 預設設定,不手動操作 | 2 h(暖機 1 h 後觀察 1 h;原訂 8 h,2026-12-20 與使用者同意縮短,緩慢洩漏可能抓不到) |
+| B 自動清理 | 定時 1 分鐘 + 輕量模式(**會真的清理**) | 30 min |
 | C 睡眠/喚醒 | A 進行中睡眠再喚醒 ≥ 3 次 | — |
 | D 視窗開關 | 主視窗開/關 100 次、設定視窗開/關 50 次(前後各取一次 GDI/USER) | — |
 
@@ -79,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Watch-Process.ps1 -DurationHour
 
 | 情境 | 日期 | 起始 → 結束 Private / Handles / GDI / USER | CPU 平均 | 通過? |
 |---|---|---|---|---|
-| A | | | | |
+| A | 2026-12-20 12:55–14:55(2 h,觀察 13:55–14:55) | Private 15.0 → 16.1 MB(斜率約 1.0 MB/h,2 h 內 13.8–16.1)/ Handles 406 → 406 / GDI 35 → 35 / USER 53 → 53 | 平均 0.0035%,最大 0.01% | 通過(僅涵蓋 2 h,慢速洩漏未涵蓋) |
 | B | | | | |
 | C | | | | |
 | D | | | | |
