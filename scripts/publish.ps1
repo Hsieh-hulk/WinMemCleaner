@@ -106,6 +106,10 @@ if ($SignThumbprint) {
     }
 }
 
+foreach ($doc in 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+    Copy-Item -LiteralPath (Join-Path $root $doc) -Destination $outDir
+}
+
 Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zip
 $lines = foreach ($file in @($zip, $exe)) {
     $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()

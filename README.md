@@ -27,4 +27,8 @@ powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
 - 發佈驗證清單見 `docs/RELEASE-CHECKLIST.md`。
 
 ## 授權
-MIT,見 `LICENSE`。
+程式碼採 MIT,見 `LICENSE`。
+
+應用程式圖示來自 Flaticon(作者 [Magnific](https://www.magnific.com)),依 Flaticon License 需標註出處,且**不在** MIT 範圍內,詳見 `THIRD-PARTY-NOTICES.md`。
+
+Icons made by [Magnific](https://www.magnific.com) from [www.flaticon.com](https://www.flaticon.com/).
