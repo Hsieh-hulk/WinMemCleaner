@@ -1,3 +1,5 @@
+<img src="assets/icon-1024.png" alt="WinMemCleaner logo" width="96" align="right">
+
 # WinMemCleaner
 
 輕量級 Windows 記憶體清理與監控工具(C# / .NET 10 / WinForms)。
