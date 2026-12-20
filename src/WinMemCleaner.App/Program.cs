@@ -28,6 +28,7 @@ internal static class Program
             Report("未處理例外", e.ExceptionObject as Exception, fatal: e.IsTerminating);
 
         ApplicationConfiguration.Initialize();
+        Application.SetDefaultFont(Views.Theme.Ui(10f));
 
         var startMinimized = args.Contains(Startup.StartupTask.MinimizedArg, StringComparer.OrdinalIgnoreCase);
         try

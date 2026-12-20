@@ -35,22 +35,29 @@ internal sealed class UsageBar : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var rect = ClientRectangle;
-        e.Graphics.Clear(SystemColors.ControlLight);
+        e.Graphics.Clear(Theme.Bg);
         var level = UsageLevelClassifier.Classify(_percent);
-        var fillWidth = (int)(rect.Width * _percent / 100.0);
+        var inner = Rectangle.Inflate(rect, -1, -1);
+        var fillWidth = (int)(inner.Width * _percent / 100.0);
         if (fillWidth > 0)
         {
             using var fill = new SolidBrush(TrayIconRenderer.BackgroundFor(level));
-            e.Graphics.FillRectangle(fill, 0, 0, fillWidth, rect.Height);
+            e.Graphics.FillRectangle(fill, inner.X, inner.Y, fillWidth, inner.Height);
+        }
+
+        using (var border = new Pen(Theme.Zinc800))
+        {
+            e.Graphics.DrawRectangle(border, 0, 0, rect.Width - 1, rect.Height - 1);
         }
 
         var text = $"{_percent:F1}%";
+        using var mono = Theme.Mono(11f, FontStyle.Bold);
         TextRenderer.DrawText(
             e.Graphics,
             text,
-            Font,
+            mono,
             rect,
-            SystemColors.ControlText,
+            Color.White,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 }

@@ -16,18 +16,18 @@ internal sealed class SettingsForm : Form
     private AppSettings _working;
 
     // General
-    private readonly CheckBox _startWithWindows = new() { Text = "開機時自動啟動(以工作排程器最高權限執行)", AutoSize = true };
-    private readonly CheckBox _hotkeyEnabled = new() { Text = "啟用全域快捷鍵(觸發立即清理)", AutoSize = true };
+    private readonly ToggleBox _startWithWindows = new() { Text = "開機時自動啟動(以工作排程器最高權限執行)" };
+    private readonly ToggleBox _hotkeyEnabled = new() { Text = "啟用全域快捷鍵(觸發立即清理)" };
     private readonly TextBox _hotkeyBox = new() { ReadOnly = true, Width = 200 };
-    private readonly Label _hotkeyStatus = new() { AutoSize = true, ForeColor = Color.Firebrick };
+    private readonly Label _hotkeyStatus = new() { AutoSize = true, ForeColor = Theme.Danger };
     private string _hotkeyText;
 
     // Auto clean
-    private readonly CheckBox _autoEnabled = new() { Text = "啟用自動清理(總開關)", AutoSize = true };
-    private readonly CheckBox _thresholdEnabled = new() { Text = "使用率閾值觸發", AutoSize = true };
+    private readonly ToggleBox _autoEnabled = new() { Text = "啟用自動清理(總開關)" };
+    private readonly ToggleBox _thresholdEnabled = new() { Text = "使用率閾值觸發" };
     private readonly NumericUpDown _thresholdPercent = Number(50, 99);
     private readonly NumericUpDown _thresholdSeconds = Number(1, 3600);
-    private readonly CheckBox _scheduleEnabled = new() { Text = "定時觸發", AutoSize = true };
+    private readonly ToggleBox _scheduleEnabled = new() { Text = "定時觸發" };
     private readonly NumericUpDown _scheduleMinutes = Number(1, 1440);
     private readonly NumericUpDown _cooldownSeconds = Number(0, 3600);
 
@@ -48,35 +48,92 @@ internal sealed class SettingsForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(480, 400);
+        ClientSize = new Size(720, 480);
+        Theme.StyleForm(this);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
-        tabs.TabPages.Add(BuildGeneralTab());
-        tabs.TabPages.Add(BuildAutoCleanTab());
-        tabs.TabPages.Add(BuildExclusionsTab());
-
-        var ok = new Button { Text = "確定", DialogResult = DialogResult.OK, Width = 80 };
-        var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, Width = 80 };
-        ok.Click += (_, _) => Result = Collect();
-        var buttons = new FlowLayoutPanel
+        var pages = new (string Nav, Panel Page)[]
         {
-            Dock = DockStyle.Bottom,
-            FlowDirection = FlowDirection.RightToLeft,
-            Height = 44,
-            Padding = new Padding(8),
+            ("一般/啟動", BuildGeneralTab()),
+            ("自動清理", BuildAutoCleanTab()),
+            ("排除清單", BuildExclusionsTab()),
         };
-        var import = new Button { Text = "匯入…", Width = 80 };
-        var export = new Button { Text = "匯出…", Width = 80 };
+        var content = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 12, 12, 8) };
+        var sidebar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left,
+            Width = 168,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = new Padding(12, 12, 0, 0),
+        };
+        var navButtons = new List<Button>();
+        void Select(int index)
+        {
+            for (var i = 0; i < pages.Length; i++)
+            {
+                var active = i == index;
+                pages[i].Page.Visible = active;
+                var nav = navButtons[i];
+                nav.BackColor = active ? Theme.Zinc900 : Theme.Bg;
+                nav.ForeColor = active ? Theme.Emerald400 : Theme.Zinc400;
+                nav.FlatAppearance.BorderColor = active ? Theme.Zinc700 : Theme.Bg;
+            }
+        }
+
+        for (var i = 0; i < pages.Length; i++)
+        {
+            var index = i;
+            var nav = new Button
+            {
+                Text = pages[i].Nav,
+                Width = 148,
+                Height = 34,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(6, 0, 0, 0),
+                Margin = new Padding(0, 0, 0, 4),
+            };
+            Theme.StyleButton(nav);
+            nav.FlatAppearance.MouseOverBackColor = Theme.Zinc900;
+            nav.Click += (_, _) => Select(index);
+            navButtons.Add(nav);
+            sidebar.Controls.Add(nav);
+            pages[i].Page.Dock = DockStyle.Fill;
+            content.Controls.Add(pages[i].Page);
+        }
+
+        Select(0);
+
+        var ok = new Button { Text = "確定", DialogResult = DialogResult.OK, Width = 84, Height = 32 };
+        var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, Width = 84, Height = 32 };
+        Theme.StyleButton(ok, primary: true);
+        Theme.StyleButton(cancel);
+        ok.Click += (_, _) => Result = Collect();
+        var buttons = new Panel { Dock = DockStyle.Bottom, Height = 56, Padding = new Padding(8) };
+        var primaryRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            FlowDirection = FlowDirection.RightToLeft,
+            AutoSize = true,
+            WrapContents = false,
+        };
+        var manageRow = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
+        var import = new Button { Text = "匯入", Width = 84, Height = 32 };
+        var export = new Button { Text = "匯出", Width = 84, Height = 32 };
+        Theme.StyleButton(import);
+        Theme.StyleButton(export);
         import.Click += (_, _) => ImportSettings();
         export.Click += (_, _) => ExportSettings();
-        buttons.Controls.Add(cancel);
-        buttons.Controls.Add(ok);
-        buttons.Controls.Add(export);
-        buttons.Controls.Add(import);
+        primaryRow.Controls.Add(cancel);
+        primaryRow.Controls.Add(ok);
+        manageRow.Controls.Add(import);
+        manageRow.Controls.Add(export);
+        buttons.Controls.Add(primaryRow);
+        buttons.Controls.Add(manageRow);
         AcceptButton = ok;
         CancelButton = cancel;
 
-        Controls.Add(tabs);
+        Controls.Add(content);
+        Controls.Add(sidebar);
         Controls.Add(buttons);
         LoadValues(current);
         RefreshExclusions();
@@ -85,45 +142,45 @@ internal sealed class SettingsForm : Form
     /// <summary>Valid after the dialog closed with OK.</summary>
     public AppSettings Result { get; private set; } = AppSettings.Default;
 
-    private static NumericUpDown Number(int min, int max) => new() { Minimum = min, Maximum = max, Width = 80 };
-
-    private TabPage BuildGeneralTab()
+    private static NumericUpDown Number(int min, int max)
     {
-        var page = new TabPage("一般/啟動");
+        var n = new NumericUpDown { Minimum = min, Maximum = max, Width = 84 };
+        Theme.StyleInput(n);
+        return n;
+    }
+
+    private Panel BuildGeneralTab()
+    {
+        var page = new SectionPanel("一般/啟動");
         var flow = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
-            Padding = new Padding(12),
         };
+        Theme.StyleInput(_hotkeyBox);
         _hotkeyBox.KeyDown += OnHotkeyKeyDown;
         _hotkeyBox.Cursor = Cursors.Hand;
+        _hotkeyStatus.Font = Theme.Ui(9f);
         var hotkeyRow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-        hotkeyRow.Controls.Add(new Label { Text = "快捷鍵:", AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
+        hotkeyRow.Controls.Add(new Label { Text = "快捷鍵:", AutoSize = true, Margin = new Padding(0, 6, 3, 0) });
         hotkeyRow.Controls.Add(_hotkeyBox);
         flow.Controls.Add(_startWithWindows);
         flow.Controls.Add(_hotkeyEnabled);
         flow.Controls.Add(hotkeyRow);
-        flow.Controls.Add(new Label
-        {
-            Text = "點選欄位後直接按下組合鍵(需含 Ctrl/Alt/Shift,按鍵限 A-Z、0-9、F1-F24)",
-            AutoSize = true,
-            ForeColor = SystemColors.GrayText,
-        });
+        flow.Controls.Add(Theme.Muted("點選欄位後直接按下組合鍵(需含 Ctrl/Alt/Shift,按鍵限 A-Z、0-9、F1-F24)"));
         flow.Controls.Add(_hotkeyStatus);
         page.Controls.Add(flow);
         return page;
     }
 
-    private TabPage BuildAutoCleanTab()
+    private Panel BuildAutoCleanTab()
     {
-        var page = new TabPage("自動清理");
+        var page = new SectionPanel("自動清理");
         var grid = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 3,
-            Padding = new Padding(12),
             AutoScroll = true,
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 190));
@@ -137,6 +194,10 @@ internal sealed class SettingsForm : Form
             if (value is not null)
             {
                 grid.Controls.Add(value, 1, row);
+            }
+            else if (left is ToggleBox)
+            {
+                grid.SetColumnSpan(left, 3); // otherwise the toggle's label is clipped by the 190px first column
             }
 
             grid.Controls.Add(new Label { Text = unit, AutoSize = true, Margin = new Padding(3, 6, 3, 0) }, 2, row);
@@ -155,23 +216,23 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
-    private TabPage BuildExclusionsTab()
+    private Panel BuildExclusionsTab()
     {
-        var page = new TabPage("排除清單");
-        var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(8, 8, 8, 0) };
+        var page = new SectionPanel("排除清單");
+        var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36 };
         var add = new Button { Text = "新增", AutoSize = true };
-        top.Controls.Add(new Label { Text = "程序名稱:", AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
+        Theme.StyleButton(add);
+        Theme.StyleInput(_exclusionInput);
+        Theme.StyleButton(_removeButton);
+        Theme.StyleInput(_exclusionList);
+        top.Controls.Add(new Label { Text = "程序名稱:", AutoSize = true, Margin = new Padding(0, 6, 3, 0) });
         top.Controls.Add(_exclusionInput);
         top.Controls.Add(add);
-        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(8, 4, 8, 0) };
+        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(0, 6, 0, 0) };
         bottom.Controls.Add(_removeButton);
-        bottom.Controls.Add(new Label
-        {
-            Text = "預設項目不可移除;名稱不分大小寫,.exe 可省略",
-            AutoSize = true,
-            ForeColor = SystemColors.GrayText,
-            Margin = new Padding(12, 8, 3, 0),
-        });
+        var hint = Theme.Muted("預設項目不可移除;名稱不分大小寫,.exe 可省略");
+        hint.Margin = new Padding(12, 8, 3, 0);
+        bottom.Controls.Add(hint);
 
         add.Click += (_, _) => AddExclusion();
         _exclusionInput.KeyDown += (_, e) =>

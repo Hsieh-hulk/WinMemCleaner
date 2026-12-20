@@ -9,6 +9,7 @@ internal sealed class MainForm : Form
     private const int MaxLogLines = 200;
 
     private readonly AppHost _host;
+    private readonly FlowLayoutPanel _kbdRow = new();
     private readonly Label _banner = new();
     private readonly UsageBar _bar = new();
     private readonly Label _usageLabel = new();
@@ -25,7 +26,7 @@ internal sealed class MainForm : Form
         Text = "WinMemCleaner";
         Icon = AppIcon.Default;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(720, 620);
+        ClientSize = new Size(720, 660);
         MinimumSize = new Size(560, 540);
 
         BuildLayout();
@@ -49,7 +50,7 @@ internal sealed class MainForm : Form
     }
 
     public void ShowCleanResult(CleanResult result) =>
-        _resultLabel.Text = $"最近一次清理({DateTime.Now:HH:mm:ss}):{CleanResultFormatter.Summary(result)}";
+        _resultLabel.Text = $"最近清理 {DateTime.Now:HH:mm:ss} · 淨釋放 {ByteFormatter.Format(result.FreedBytes)}(詳情見下方紀錄)";
 
     public void SetBusy(bool busy)
     {
@@ -124,8 +125,33 @@ internal sealed class MainForm : Form
         }
 
         _updating = false;
+        UpdateHotkeyBadges();
         UpdateModeLabel(actions);
         SetBusy(_host.IsBusy);
+    }
+
+    private void UpdateHotkeyBadges()
+    {
+        var general = _host.Settings.Current.General;
+        _kbdRow.SuspendLayout();
+        foreach (Control c in _kbdRow.Controls)
+        {
+            c.Dispose();
+        }
+
+        _kbdRow.Controls.Clear();
+        if (general.HotkeyEnabled)
+        {
+            var label = Theme.Muted("快速清理:");
+            label.Margin = new Padding(0, 1, 4, 0);
+            _kbdRow.Controls.Add(label);
+            foreach (var key in general.Hotkey.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                _kbdRow.Controls.Add(Theme.Kbd(key));
+            }
+        }
+
+        _kbdRow.ResumeLayout();
     }
 
     private CleanActions CurrentActions() =>
@@ -149,43 +175,72 @@ internal sealed class MainForm : Form
 
     private void BuildLayout()
     {
+        Theme.StyleForm(this);
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 5,
-            Padding = new Padding(12),
+            RowCount = 6,
+            Padding = new Padding(16),
         };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // header
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // banner
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // usage
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // actions
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // result
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // log
 
+        var header = new Panel { Dock = DockStyle.Fill, Height = 28, Margin = new Padding(0, 0, 0, 12) };
+        var title = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false };
+        title.Controls.Add(new Label
+        {
+            Text = "●",
+            AutoSize = true,
+            ForeColor = Theme.Emerald400,
+            Margin = new Padding(0, 3, 6, 0),
+        });
+        title.Controls.Add(new Label
+        {
+            Text = "WINMEMCLEANER // MONITOR",
+            AutoSize = true,
+            ForeColor = Theme.Text,
+            Font = Theme.Mono(12f, FontStyle.Bold),
+        });
+        _kbdRow.Dock = DockStyle.Right;
+        _kbdRow.AutoSize = true;
+        _kbdRow.WrapContents = false;
+        _kbdRow.Padding = new Padding(0, 5, 0, 0);
+        header.Controls.Add(_kbdRow);
+        header.Controls.Add(title);
+        root.Controls.Add(header, 0, 0);
+
         _banner.Dock = DockStyle.Fill;
         _banner.AutoSize = true;
-        _banner.BackColor = Color.FromArgb(255, 235, 238);
-        _banner.ForeColor = Color.FromArgb(183, 28, 28);
+        _banner.BackColor = Theme.DangerBg;
+        _banner.ForeColor = Theme.Danger;
         _banner.Padding = new Padding(8);
         _banner.Margin = new Padding(0, 0, 0, 8);
         _banner.Visible = !_host.IsElevated || !_host.PrivilegesOk;
         _banner.Text = !_host.IsElevated
             ? "未以系統管理員權限執行,無法清理記憶體。請以系統管理員身分重新啟動。"
             : "部分權限啟用失敗,某些清理項目可能無法執行,詳見下方紀錄。";
-        root.Controls.Add(_banner, 0, 0);
+        root.Controls.Add(_banner, 0, 1);
 
-        var usage = new GroupBox { Text = "記憶體使用率", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(10) };
+        var usage = new SectionPanel("記憶體使用率") { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 10) };
         var usageLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, AutoSize = true };
         _bar.Dock = DockStyle.Fill;
         _bar.Height = 30;
         _usageLabel.AutoSize = true;
         _usageLabel.Text = "讀取中…";
+        _usageLabel.Font = Theme.Ui(10f);
+        _usageLabel.ForeColor = Theme.Zinc400;
+        _usageLabel.Margin = new Padding(0, 8, 0, 0);
         usageLayout.Controls.Add(_bar, 0, 0);
         usageLayout.Controls.Add(_usageLabel, 0, 1);
         usage.Controls.Add(usageLayout);
-        root.Controls.Add(usage, 0, 1);
+        root.Controls.Add(usage, 0, 2);
 
-        var actions = new GroupBox { Text = "清理項目", Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(10) };
+        var actions = new SectionPanel("清理項目") { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 0) };
         var actionLayout = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -195,7 +250,7 @@ internal sealed class MainForm : Form
         };
         foreach (var action in CleanPresets.SingleActions)
         {
-            var box = new CheckBox { Text = CleanPresets.DisplayName(action), AutoSize = true };
+            var box = new ToggleBox { Text = CleanPresets.DisplayName(action), Margin = new Padding(0, 3, 0, 3) };
             if (action == CleanActions.ProcessWorkingSets)
             {
                 box.Text += "(程式再次使用時需重新載入,可能短暫變慢)";
@@ -207,32 +262,41 @@ internal sealed class MainForm : Form
         }
 
         _modeLabel.AutoSize = true;
-        _modeLabel.Margin = new Padding(3, 8, 3, 4);
+        _modeLabel.Margin = new Padding(0, 10, 3, 8);
+        _modeLabel.Font = Theme.Ui(10f);
+        _modeLabel.ForeColor = Theme.Emerald400;
         actionLayout.Controls.Add(_modeLabel);
 
         _cleanButton.Text = "立即清理";
-        _cleanButton.Size = new Size(200, 48);
-        _cleanButton.Font = new Font(Font.FontFamily, 12f, FontStyle.Bold);
+        _cleanButton.Size = new Size(200, 44);
+        _cleanButton.Margin = new Padding(0);
+        Theme.StyleButton(_cleanButton, primary: true);
+        _cleanButton.Font = Theme.Ui(12f, FontStyle.Bold);
         _cleanButton.Click += (_, _) => CleanRequested?.Invoke();
         actionLayout.Controls.Add(_cleanButton);
         actions.Controls.Add(actionLayout);
-        root.Controls.Add(actions, 0, 2);
+        root.Controls.Add(actions, 0, 3);
 
         _resultLabel.AutoSize = true;
-        _resultLabel.Text = "最近一次清理:尚未清理";
-        _resultLabel.Margin = new Padding(3, 10, 3, 4);
-        root.Controls.Add(_resultLabel, 0, 3);
+        _resultLabel.Text = "最近清理:尚未清理";
+        _resultLabel.Font = Theme.Ui(10f);
+        _resultLabel.ForeColor = Theme.Zinc400;
+        _resultLabel.Margin = new Padding(0, 12, 3, 6);
+        root.Controls.Add(_resultLabel, 0, 4);
         root.SizeChanged += (_, _) =>
             _resultLabel.MaximumSize = new Size(Math.Max(100, root.ClientSize.Width - root.Padding.Horizontal - 8), 0);
 
         var bottom = new Panel { Dock = DockStyle.Fill };
         _logList.Dock = DockStyle.Fill;
         _logList.HorizontalScrollbar = true;
-        var settingsButton = new Button { Text = "設定…", Dock = DockStyle.Bottom, Height = 30 };
+        Theme.StyleInput(_logList);
+        _logList.ForeColor = Theme.Zinc400;
+        var settingsButton = new Button { Text = "設定", Dock = DockStyle.Bottom, Height = 32 };
+        Theme.StyleButton(settingsButton);
         settingsButton.Click += (_, _) => SettingsRequested?.Invoke();
         bottom.Controls.Add(_logList);
         bottom.Controls.Add(settingsButton);
-        root.Controls.Add(bottom, 0, 4);
+        root.Controls.Add(bottom, 0, 5);
 
         Controls.Add(root);
     }
