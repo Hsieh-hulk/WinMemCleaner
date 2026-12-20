@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WinMemCleaner.Core.Models;
@@ -13,6 +14,12 @@ public sealed class SettingsService
         PropertyNameCaseInsensitive = true,
         Converters = { new JsonStringEnumConverter() },
     };
+
+    private static readonly HashSet<string> KnownKeys = typeof(AppSettings)
+        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        .Where(p => p.GetCustomAttribute<JsonIgnoreAttribute>() is null)
+        .Select(p => p.Name)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     private readonly string _path;
 
@@ -113,6 +120,12 @@ public sealed class SettingsService
                 return false;
             }
 
+            if (!HasKnownKey(text))
+            {
+                error = "不是 WinMemCleaner 的設定檔(找不到任何已知的設定欄位)。";
+                return false;
+            }
+
             settings = parsed.Sanitize();
             return true;
         }
@@ -121,6 +134,13 @@ public sealed class SettingsService
             error = ex.Message;
             return false;
         }
+    }
+
+    private static bool HasKnownKey(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.ValueKind == JsonValueKind.Object
+            && document.RootElement.EnumerateObject().Any(property => KnownKeys.Contains(property.Name));
     }
 
     private static void TryDelete(string? path)

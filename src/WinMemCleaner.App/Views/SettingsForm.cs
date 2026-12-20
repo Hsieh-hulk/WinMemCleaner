@@ -17,7 +17,6 @@ internal sealed class SettingsForm : Form
 
     // General
     private readonly CheckBox _startWithWindows = new() { Text = "開機時自動啟動(以工作排程器最高權限執行)", AutoSize = true };
-    private readonly CheckBox _minimizeToTray = new() { Text = "最小化/關閉視窗時縮到系統匣", AutoSize = true };
     private readonly CheckBox _hotkeyEnabled = new() { Text = "啟用全域快捷鍵(觸發立即清理)", AutoSize = true };
     private readonly TextBox _hotkeyBox = new() { ReadOnly = true, Width = 200 };
     private readonly Label _hotkeyStatus = new() { AutoSize = true, ForeColor = Color.Firebrick };
@@ -104,7 +103,6 @@ internal sealed class SettingsForm : Form
         hotkeyRow.Controls.Add(new Label { Text = "快捷鍵:", AutoSize = true, Margin = new Padding(3, 6, 3, 0) });
         hotkeyRow.Controls.Add(_hotkeyBox);
         flow.Controls.Add(_startWithWindows);
-        flow.Controls.Add(_minimizeToTray);
         flow.Controls.Add(_hotkeyEnabled);
         flow.Controls.Add(hotkeyRow);
         flow.Controls.Add(new Label
@@ -236,14 +234,16 @@ internal sealed class SettingsForm : Form
         if (!writer.Save())
         {
             MessageBox.Show(this, $"匯出失敗:\n{writer.LastSaveError}", "匯出設定", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
+
+        MessageBox.Show(this, $"已匯出到:\n{dialog.FileName}", "匯出設定", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void LoadValues(AppSettings s)
     {
         _hotkeyText = s.General.Hotkey;
         _startWithWindows.Checked = s.General.StartWithWindows;
-        _minimizeToTray.Checked = s.General.MinimizeToTray;
         _hotkeyEnabled.Checked = s.General.HotkeyEnabled;
         _hotkeyBox.Text = s.General.Hotkey;
         _autoEnabled.Checked = s.AutoClean.Enabled;
@@ -260,7 +260,6 @@ internal sealed class SettingsForm : Form
         General = new GeneralSettings
         {
             StartWithWindows = _startWithWindows.Checked,
-            MinimizeToTray = _minimizeToTray.Checked,
             HotkeyEnabled = _hotkeyEnabled.Checked,
             Hotkey = _hotkeyText,
         },

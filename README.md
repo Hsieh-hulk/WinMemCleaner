@@ -11,7 +11,8 @@
 - 排除清單(預設保護 `System`、`Registry`、`dwm.exe`、`explorer.exe`),設定可匯出/匯入
 
 ## 需求
-- Windows 10/11 x64、.NET 10 Desktop Runtime(或使用 self-contained 版本)
+- Windows 11 x64(已驗證)。Windows 10 理論上支援,但**尚未測試**
+- .NET 10 Desktop Runtime(或使用 self-contained 版本)
 - 需要系統管理員權限(清理 Standby/系統快取所需)
 
 ## 建置與測試

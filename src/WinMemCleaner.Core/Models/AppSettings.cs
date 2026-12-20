@@ -34,8 +34,6 @@ public sealed record GeneralSettings
 {
     public bool StartWithWindows { get; init; }
 
-    public bool MinimizeToTray { get; init; } = true;
-
     public bool HotkeyEnabled { get; init; } = true;
 
     public string Hotkey { get; init; } = Presentation.Hotkey.Default.ToString();

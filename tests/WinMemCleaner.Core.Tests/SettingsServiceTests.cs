@@ -46,6 +46,44 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.NotNull(service.LastLoadError);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{ \"name\": \"other app\", \"theme\": \"dark\" }")]
+    public void Load_ValidJsonWithoutKnownKeys_IsRejectedAsNotASettingsFile(string content)
+    {
+        File.WriteAllText(FilePath(), content);
+        var service = Create();
+
+        var settings = service.Load();
+
+        Assert.Equal(AppSettings.Default, settings);
+        Assert.Contains("設定檔", service.LastLoadError);
+    }
+
+    [Fact]
+    public void Load_LegacyMinimizeToTrayKey_IsIgnored()
+    {
+        File.WriteAllText(FilePath(), "{ \"General\": { \"MinimizeToTray\": false, \"StartWithWindows\": true } }");
+        var service = Create();
+
+        var settings = service.Load();
+
+        Assert.Null(service.LastLoadError);
+        Assert.True(settings.General.StartWithWindows);
+    }
+
+    [Fact]
+    public void Import_KnownKeyInDifferentCase_IsAccepted()
+    {
+        var service = Create();
+        var path = FilePath("lower.json");
+        File.WriteAllText(path, "{ \"pollintervalms\": 1200, \"unknown\": 1 }");
+
+        Assert.True(service.Import(path));
+
+        Assert.Equal(1200, service.Current.PollIntervalMs);
+    }
+
     [Fact]
     public void Load_BinaryGarbage_FallsBackToDefaults()
     {
@@ -276,6 +314,10 @@ public sealed class SettingsServiceTests : IDisposable
     [InlineData("not json at all")]
     [InlineData("[1,2,3]")]
     [InlineData("{ \"CleanActions\": \"Bogus\" }")]
+    [InlineData("{}")]
+    [InlineData("{ \"name\": \"other app\", \"version2\": 3 }")]
+    [InlineData("\"just a string\"")]
+    [InlineData("42")]
     public void Import_InvalidContent_KeepsCurrentAndReportsError(string content)
     {
         var service = Create();
@@ -350,7 +392,7 @@ public sealed class SettingsServiceTests : IDisposable
                 ScheduleMinutes = 15,
                 CooldownSeconds = 120,
             },
-            General = new GeneralSettings { StartWithWindows = true, MinimizeToTray = false, HotkeyEnabled = false },
+            General = new GeneralSettings { StartWithWindows = true, HotkeyEnabled = false },
         };
         var source = Create();
         source.Update(original);

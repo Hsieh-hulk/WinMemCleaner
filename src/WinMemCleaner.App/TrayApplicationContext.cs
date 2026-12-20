@@ -38,7 +38,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _mainForm.CleanRequested += RequestClean;
         _mainForm.SettingsRequested += ShowSettings;
         _mainForm.FormClosing += OnMainFormClosing;
-        _mainForm.Resize += OnMainFormResize;
 
         BuildMenu();
         _renderer.Update(0);
@@ -213,24 +212,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        if (_host.Settings.Current.General.MinimizeToTray)
-        {
-            e.Cancel = true;
-            _mainForm.Hide();
-        }
-        else
-        {
-            ExitApplication();
-        }
-    }
-
-    private void OnMainFormResize(object? sender, EventArgs e)
-    {
-        if (_mainForm.WindowState == FormWindowState.Minimized && _host.Settings.Current.General.MinimizeToTray)
-        {
-            _mainForm.Hide();
-            _mainForm.WindowState = FormWindowState.Normal;
-        }
+        // Closing the window only hides it; the app exits from the tray menu.
+        e.Cancel = true;
+        _mainForm.Hide();
     }
 
     // UI thread (via LatestValuePoster).

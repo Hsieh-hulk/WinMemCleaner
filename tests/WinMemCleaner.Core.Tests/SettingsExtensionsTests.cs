@@ -18,7 +18,6 @@ public sealed class GeneralSettingsTests : IDisposable
         var general = AppSettings.Default.General;
 
         Assert.False(general.StartWithWindows);
-        Assert.True(general.MinimizeToTray);
         Assert.True(general.HotkeyEnabled);
         Assert.Equal("Ctrl+Alt+M", general.Hotkey);
         Assert.True(AppSettings.Default.AutoClean.Enabled);
@@ -50,7 +49,6 @@ public sealed class GeneralSettingsTests : IDisposable
             General = new GeneralSettings
             {
                 StartWithWindows = true,
-                MinimizeToTray = false,
                 HotkeyEnabled = false,
                 Hotkey = "Ctrl+Shift+K",
             },

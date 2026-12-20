@@ -4,9 +4,11 @@
 腳本一律:`powershell -ExecutionPolicy Bypass -File scripts\<name>.ps1`
 
 ## 階段 1:發佈與靜態檢查(系統管理員 PowerShell)
-- [ ] `scripts\verify.ps1` 通過
-- [ ] `scripts\publish.ps1` 產出 zip 與 SHA256SUMS(M4 §1)
-- [ ] 解壓後啟動:系統匣/圖示/版本資訊正確,Company/Copyright 為實際值
+- [x] `scripts\verify.ps1` 通過(Claude,2026-12-20:206 測試、format 乾淨;GitHub CI 兩次成功)
+- [x] `scripts\publish.ps1` 產出 zip 與 SHA256SUMS(Claude,2026-12-20;zip 含 exe、LICENSE、THIRD-PARTY-NOTICES.md,雜湊與 SUMS 一致)
+- [x] exe 版本資訊:Product=WinMemCleaner、Version=1.0.0、Company/Copyright=hsieh_hulk;manifest 含 requireAdministrator;確定未簽章(Claude)
+- [x] 手動:解壓到全新資料夾後啟動:新圖示正常(使用者確認 2026-12-20)
+- [x] 手動:匯入非設定檔 JSON 被拒絕、匯出成功有提示、縮小留工作列/X 收系統匣(使用者確認 2026-12-20)
 
 ## 階段 2:設定與邊界(App 已啟動)
 - [ ] 匯入/匯出對話框:取消、壞檔、不可寫位置的提示(M4 §3 標「手動」項)
@@ -28,7 +30,7 @@
 - [ ] (選用)情境 A 延長至 8 h
 
 ## 階段 6:相容性
-- [ ] Windows 10 一輪(階段 1、2、4);無機器則在此註明「未測」
+- [x] Windows 10:**未測**(沒有設備),README 已註明僅在 Windows 11 驗證
 
 ## 收尾
 - [ ] 全部通過後,由你指示才 commit、tag `v1.0.0`
