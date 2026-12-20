@@ -65,3 +65,22 @@ public sealed record CleanResult(
 
     public bool AllSucceeded => Steps.All(s => s.Result.Success);
 }
+
+/// <summary>Physical memory list sizes from NtQuerySystemInformation(SystemMemoryListInformation).</summary>
+public sealed record MemoryListInfo(
+    long FreeBytes,
+    long ZeroBytes,
+    long ModifiedBytes,
+    IReadOnlyList<long> StandbyBytesByPriority)
+{
+    public const int PriorityCount = 8;
+
+    public long StandbyBytes => StandbyBytesByPriority.Sum();
+}
+
+public enum CleanTrigger
+{
+    Manual,
+    Threshold,
+    Scheduled,
+}

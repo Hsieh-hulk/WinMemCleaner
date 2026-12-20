@@ -29,6 +29,9 @@ public sealed class ProcessExclusionFilter
         }
     }
 
+    public static bool IsDefault(string? name) =>
+        DefaultExclusions.Any(d => string.Equals(Normalize(d), Normalize(name), StringComparison.OrdinalIgnoreCase));
+
     public bool IsExcluded(string? processName) => _names.Contains(Normalize(processName));
 
     public static string Normalize(string? name)

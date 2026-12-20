@@ -56,15 +56,41 @@ public sealed class NativeMemoryApi : INativeMemoryApi
             cacheBytes = (long)perf.SystemCache.ToUInt64() * (long)perf.PageSize.ToUInt64();
         }
 
-        // Standby size needs NtQuerySystemInformation(SystemMemoryListInformation); deferred to M2.
+        long? standbyBytes = null;
+        if (TryReadMemoryListFields(out var fields))
+        {
+            standbyBytes = MemoryListInfoParser.StandbyPages(fields) * Environment.SystemPageSize;
+        }
+
         return new MemorySnapshot(
             (long)status.TotalPhys,
             (long)status.AvailPhys,
             (long)status.TotalPageFile,
             (long)status.AvailPageFile,
             cacheBytes,
-            null);
+            standbyBytes);
     }
+
+    public MemoryListInfo? GetMemoryListInfo() =>
+        TryReadMemoryListFields(out var fields)
+            ? MemoryListInfoParser.Parse(fields, Environment.SystemPageSize)
+            : null;
+
+    // Fields are SIZE_T (8 bytes on x64); a reused per-thread buffer keeps the polling path off the heap.
+    private static bool TryReadMemoryListFields(out ReadOnlySpan<ulong> fields)
+    {
+        var buffer = ScratchFields ??= new ulong[MemoryListInfoParser.FieldCount];
+        var status = NtQuerySystemInformation(
+            SystemMemoryListInformation,
+            ref buffer[0],
+            buffer.Length * sizeof(ulong),
+            out _);
+        fields = buffer;
+        return status >= 0;
+    }
+
+    [ThreadStatic]
+    private static ulong[]? ScratchFields;
 
     public NativeResult PurgeLowPriorityStandbyList() => SetMemoryListCommand(MemoryPurgeLowPriorityStandbyList);
 
@@ -271,6 +297,9 @@ public sealed class NativeMemoryApi : INativeMemoryApi
         uint bufferLength,
         IntPtr previousState,
         IntPtr returnLength);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(int informationClass, ref ulong information, int length, out int returnLength);
 
     [DllImport("ntdll.dll")]
     private static extern int NtSetSystemInformation(int informationClass, ref int information, int length);

@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using WinMemCleaner.Core.Models;
 using WinMemCleaner.Core.Native;
 using WinMemCleaner.Core.Services;
@@ -22,7 +22,7 @@ if (command is "help" || args.Contains("--help"))
     return ExitOk;
 }
 
-if (command is not ("status" or "list-targets" or "clean"))
+if (command is not ("status" or "list-targets" or "clean" or "monitor"))
 {
     Console.Error.WriteLine($"未知指令: {command}");
     PrintUsage();
@@ -41,6 +41,21 @@ Console.WriteLine($"OS: {Environment.OSVersion}  |  系統管理員權限: {(ele
 if (command == "status")
 {
     PrintSnapshot("目前記憶體狀態", api.GetMemorySnapshot());
+    PrintMemoryLists(api.GetMemoryListInfo());
+    return ExitOk;
+}
+
+if (command == "monitor")
+{
+    // Read-only polling; never calls any clean API.
+    var seconds = int.TryParse(GetOption("--seconds"), out var parsedSeconds) ? Math.Clamp(parsedSeconds, 1, 3600) : 10;
+    using var monitor = new MemoryMonitorService(api);
+    monitor.SnapshotUpdated += s =>
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss}  使用率 {s.UsedPercent,5:F1}%  可用 {FormatBytes(s.AvailablePhysical),9}  Standby {(s.StandbyBytes is { } b ? FormatBytes(b) : "N/A"),9}");
+    monitor.PollFailed += ex => Console.Error.WriteLine($"讀取失敗: {ex.Message}");
+    monitor.Start();
+    Thread.Sleep(TimeSpan.FromSeconds(seconds));
+    monitor.Stop();
     return ExitOk;
 }
 
@@ -164,7 +179,19 @@ static void PrintSnapshot(string title, MemorySnapshot s)
     Console.WriteLine($"[{title}]");
     Console.WriteLine($"  實體記憶體: 總量 {FormatBytes(s.TotalPhysical)} | 可用 {FormatBytes(s.AvailablePhysical)} | 使用率 {s.UsedPercent:F1}%");
     Console.WriteLine($"  分頁檔:     總量 {FormatBytes(s.TotalPageFile)} | 可用 {FormatBytes(s.AvailablePageFile)}");
-    Console.WriteLine($"  系統快取:   {FormatBytes(s.SystemCacheBytes)} | Standby: {(s.StandbyBytes is { } b ? FormatBytes(b) : "N/A (M2)")}");
+    Console.WriteLine($"  系統快取:   {FormatBytes(s.SystemCacheBytes)} | Standby: {(s.StandbyBytes is { } b ? FormatBytes(b) : "N/A")}");
+}
+
+static void PrintMemoryLists(MemoryListInfo? info)
+{
+    if (info is null)
+    {
+        Console.WriteLine("  記憶體清單: 無法查詢 (NtQuerySystemInformation 失敗)");
+        return;
+    }
+
+    Console.WriteLine($"  記憶體清單: Free {FormatBytes(info.FreeBytes)} | Zero {FormatBytes(info.ZeroBytes)} | Modified {FormatBytes(info.ModifiedBytes)} | Standby {FormatBytes(info.StandbyBytes)}");
+    Console.WriteLine($"  Standby 各優先權 (0-7): {string.Join(" | ", info.StandbyBytesByPriority.Select(FormatBytes))}");
 }
 
 static string FormatBytes(long bytes)
@@ -186,7 +213,8 @@ static void PrintUsage()
 {
     Console.WriteLine("""
         用法:
-          status                      唯讀,顯示記憶體狀態 (預設)
+          status                      唯讀,顯示記憶體狀態與 Standby 明細 (預設)
+          monitor [--seconds N]       唯讀,每 1-2 秒輸出一次快照 (預設 10 秒)
           list-targets [--exclude a,b]  列出 Working Set 目標與排除程序
           clean --actions <list> [--exclude a,b] [--dry-run] [--yes]
         actions: lowpriority,standby,modified,filecache,combined,workingsets,all

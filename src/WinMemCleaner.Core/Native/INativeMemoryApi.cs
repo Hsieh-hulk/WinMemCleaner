@@ -11,6 +11,9 @@ public interface INativeMemoryApi
 
     MemorySnapshot GetMemorySnapshot();
 
+    /// <summary>Physical memory list sizes; null when the query is unavailable or fails.</summary>
+    MemoryListInfo? GetMemoryListInfo();
+
     NativeResult PurgeLowPriorityStandbyList();
 
     NativeResult PurgeStandbyList();
