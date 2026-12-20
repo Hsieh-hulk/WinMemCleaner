@@ -1,10 +1,14 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
+using WinMemCleaner.Core.Presentation;
 using WinMemCleaner.Core.Services;
 
 namespace WinMemCleaner.Core.Models;
 
 public sealed record AutoCleanSettings
 {
+    /// <summary>Master switch (tray menu). When false, neither threshold nor schedule triggers fire.</summary>
+    public bool Enabled { get; init; } = true;
+
     public bool ThresholdEnabled { get; init; }
 
     public int ThresholdPercent { get; init; } = 80;
@@ -26,6 +30,21 @@ public sealed record AutoCleanSettings
     };
 }
 
+public sealed record GeneralSettings
+{
+    public bool StartWithWindows { get; init; }
+
+    public bool MinimizeToTray { get; init; } = true;
+
+    public bool HotkeyEnabled { get; init; } = true;
+
+    public string Hotkey { get; init; } = Presentation.Hotkey.Default.ToString();
+
+    public GeneralSettings Sanitize() => HotkeyParser.TryParse(Hotkey, out var parsed)
+        ? this with { Hotkey = parsed.ToString() }
+        : this with { Hotkey = Presentation.Hotkey.Default.ToString() };
+}
+
 public sealed record AppSettings
 {
     public const int MinPollIntervalMs = 1000;
@@ -39,6 +58,8 @@ public sealed record AppSettings
         CleanActions.LowPriorityStandby | CleanActions.ModifiedPage | CleanActions.SystemFileCache;
 
     public AutoCleanSettings AutoClean { get; init; } = new();
+
+    public GeneralSettings General { get; init; } = new();
 
     /// <summary>User-added exclusions only; built-in defaults are never persisted.</summary>
     public IReadOnlyList<string> UserExclusions { get; init; } = Array.Empty<string>();
@@ -69,6 +90,7 @@ public sealed record AppSettings
         {
             PollIntervalMs = Math.Clamp(PollIntervalMs, MinPollIntervalMs, MaxPollIntervalMs),
             AutoClean = (AutoClean ?? new AutoCleanSettings()).Sanitize(),
+            General = (General ?? new GeneralSettings()).Sanitize(),
             UserExclusions = names,
         };
     }

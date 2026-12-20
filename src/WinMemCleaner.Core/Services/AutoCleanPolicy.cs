@@ -1,4 +1,4 @@
-using WinMemCleaner.Core.Models;
+﻿using WinMemCleaner.Core.Models;
 
 namespace WinMemCleaner.Core.Services;
 
@@ -36,6 +36,12 @@ public sealed class AutoCleanPolicy
     public CleanTrigger? Evaluate(in MemorySnapshot snapshot)
     {
         var now = _time.GetUtcNow();
+
+        if (!_settings.Enabled)
+        {
+            ResetTimers();
+            return null;
+        }
 
         if (_settings.ThresholdEnabled && snapshot.UsedPercent >= _settings.ThresholdPercent)
         {

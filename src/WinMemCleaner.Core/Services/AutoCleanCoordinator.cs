@@ -1,10 +1,11 @@
-using WinMemCleaner.Core.Models;
+﻿using WinMemCleaner.Core.Models;
 
 namespace WinMemCleaner.Core.Services;
 
 /// <summary>
-/// Glue between the monitor, the trigger policy and the cleaner. Cleans run synchronously on the thread that
-/// delivers the snapshot (the monitor's timer thread), so cleans never overlap and snapshots pause meanwhile.
+/// Glue between the monitor, the trigger policy and the cleaner. Automatic cleans run synchronously on the thread
+/// that delivers the snapshot (the monitor's timer thread) and snapshots pause meanwhile. Manual cleans may be
+/// started from any thread; a lock serializes all cleans so they never overlap.
 /// </summary>
 public sealed class AutoCleanCoordinator : IDisposable
 {
@@ -12,6 +13,8 @@ public sealed class AutoCleanCoordinator : IDisposable
     private readonly MemoryCleaner _cleaner;
     private readonly AutoCleanPolicy _policy;
     private readonly object _gate = new();
+    private readonly object _cleanGate = new();
+    private volatile bool _isCleaning;
     private AppSettings _settings;
 
     public AutoCleanCoordinator(
@@ -28,6 +31,9 @@ public sealed class AutoCleanCoordinator : IDisposable
     }
 
     public event Action<CleanTrigger, CleanResult>? CleanCompleted;
+
+    /// <summary>True while any clean (manual or automatic) is running.</summary>
+    public bool IsCleaning => _isCleaning;
 
     public void UpdateSettings(AppSettings settings)
     {
@@ -47,8 +53,14 @@ public sealed class AutoCleanCoordinator : IDisposable
         }
     }
 
-    /// <summary>Manual clean: ignores cooldown but starts a new one.</summary>
-    public CleanResult CleanNow() => RunClean(CleanTrigger.Manual);
+    /// <summary>Manual clean: ignores cooldown but starts a new one. Waits if another clean is running.</summary>
+    public CleanResult CleanNow()
+    {
+        lock (_cleanGate)
+        {
+            return RunClean(CleanTrigger.Manual);
+        }
+    }
 
     public void Dispose() => _monitor.SnapshotUpdated -= OnSnapshot;
 
@@ -60,9 +72,24 @@ public sealed class AutoCleanCoordinator : IDisposable
             due = _policy.Evaluate(snapshot);
         }
 
-        if (due is { } trigger)
+        if (due is not { } trigger)
+        {
+            return;
+        }
+
+        // A manual clean already running makes this trigger stale (it restarts timers and cooldown): skip it.
+        if (!Monitor.TryEnter(_cleanGate))
+        {
+            return;
+        }
+
+        try
         {
             RunClean(trigger);
+        }
+        finally
+        {
+            Monitor.Exit(_cleanGate);
         }
     }
 
@@ -74,7 +101,17 @@ public sealed class AutoCleanCoordinator : IDisposable
             settings = _settings;
         }
 
-        var result = _cleaner.Clean(new CleanOptions(settings.CleanActions, settings.UserExclusions));
+        _isCleaning = true;
+        CleanResult result;
+        try
+        {
+            result = _cleaner.Clean(new CleanOptions(settings.CleanActions, settings.UserExclusions));
+        }
+        finally
+        {
+            _isCleaning = false;
+        }
+
         lock (_gate)
         {
             // Cooldown starts even if some steps failed, otherwise a failing step would retry every second.
