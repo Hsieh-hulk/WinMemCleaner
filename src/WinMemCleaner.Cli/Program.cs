@@ -1,6 +1,7 @@
 using System.Text;
 using WinMemCleaner.Core.Models;
 using WinMemCleaner.Core.Native;
+using WinMemCleaner.Core.Presentation;
 using WinMemCleaner.Core.Services;
 
 const int ExitOk = 0;
@@ -51,7 +52,7 @@ if (command == "monitor")
     var seconds = int.TryParse(GetOption("--seconds"), out var parsedSeconds) ? Math.Clamp(parsedSeconds, 1, 3600) : 10;
     using var monitor = new MemoryMonitorService(api);
     monitor.SnapshotUpdated += s =>
-        Console.WriteLine($"{DateTime.Now:HH:mm:ss}  使用率 {s.UsedPercent,5:F1}%  可用 {FormatBytes(s.AvailablePhysical),9}  Standby {(s.StandbyBytes is { } b ? FormatBytes(b) : "N/A"),9}");
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss}  使用率 {s.UsedPercent,5:F1}%  可用 {ByteFormatter.Format(s.AvailablePhysical),9}  Standby {(s.StandbyBytes is { } b ? ByteFormatter.Format(b) : "N/A"),9}");
     monitor.PollFailed += ex => Console.Error.WriteLine($"讀取失敗: {ex.Message}");
     monitor.Start();
     Thread.Sleep(TimeSpan.FromSeconds(seconds));
@@ -125,7 +126,7 @@ foreach (var step in result.Steps)
 Console.WriteLine();
 PrintSnapshot("清理前", result.Before);
 PrintSnapshot("清理後", result.After);
-Console.WriteLine($"淨釋放: {FormatBytes(result.FreedBytes)}  |  耗時: {result.Elapsed.TotalSeconds:F2} 秒");
+Console.WriteLine($"淨釋放: {ByteFormatter.Format(result.FreedBytes)}  |  耗時: {result.Elapsed.TotalSeconds:F2} 秒");
 
 return result.AllSucceeded ? ExitOk : ExitPartial;
 
@@ -177,9 +178,9 @@ static void PrintTargets(MemoryCleaner cleaner, IReadOnlyCollection<string> user
 static void PrintSnapshot(string title, MemorySnapshot s)
 {
     Console.WriteLine($"[{title}]");
-    Console.WriteLine($"  實體記憶體: 總量 {FormatBytes(s.TotalPhysical)} | 可用 {FormatBytes(s.AvailablePhysical)} | 使用率 {s.UsedPercent:F1}%");
-    Console.WriteLine($"  分頁檔:     總量 {FormatBytes(s.TotalPageFile)} | 可用 {FormatBytes(s.AvailablePageFile)}");
-    Console.WriteLine($"  系統快取:   {FormatBytes(s.SystemCacheBytes)} | Standby: {(s.StandbyBytes is { } b ? FormatBytes(b) : "N/A")}");
+    Console.WriteLine($"  實體記憶體: 總量 {ByteFormatter.Format(s.TotalPhysical)} | 可用 {ByteFormatter.Format(s.AvailablePhysical)} | 使用率 {s.UsedPercent:F1}%");
+    Console.WriteLine($"  分頁檔:     總量 {ByteFormatter.Format(s.TotalPageFile)} | 可用 {ByteFormatter.Format(s.AvailablePageFile)}");
+    Console.WriteLine($"  系統快取:   {ByteFormatter.Format(s.SystemCacheBytes)} | Standby: {(s.StandbyBytes is { } b ? ByteFormatter.Format(b) : "N/A")}");
 }
 
 static void PrintMemoryLists(MemoryListInfo? info)
@@ -190,23 +191,8 @@ static void PrintMemoryLists(MemoryListInfo? info)
         return;
     }
 
-    Console.WriteLine($"  記憶體清單: Free {FormatBytes(info.FreeBytes)} | Zero {FormatBytes(info.ZeroBytes)} | Modified {FormatBytes(info.ModifiedBytes)} | Standby {FormatBytes(info.StandbyBytes)}");
-    Console.WriteLine($"  Standby 各優先權 (0-7): {string.Join(" | ", info.StandbyBytesByPriority.Select(FormatBytes))}");
-}
-
-static string FormatBytes(long bytes)
-{
-    var sign = bytes < 0 ? "-" : string.Empty;
-    var value = Math.Abs((double)bytes);
-    string[] units = { "B", "KB", "MB", "GB", "TB" };
-    var unit = 0;
-    while (value >= 1024 && unit < units.Length - 1)
-    {
-        value /= 1024;
-        unit++;
-    }
-
-    return $"{sign}{value:F1} {units[unit]}";
+    Console.WriteLine($"  記憶體清單: Free {ByteFormatter.Format(info.FreeBytes)} | Zero {ByteFormatter.Format(info.ZeroBytes)} | Modified {ByteFormatter.Format(info.ModifiedBytes)} | Standby {ByteFormatter.Format(info.StandbyBytes)}");
+    Console.WriteLine($"  Standby 各優先權 (0-7): {string.Join(" | ", info.StandbyBytesByPriority.Select(ByteFormatter.Format))}");
 }
 
 static void PrintUsage()

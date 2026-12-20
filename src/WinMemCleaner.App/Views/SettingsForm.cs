@@ -44,6 +44,7 @@ internal sealed class SettingsForm : Form
         _hotkeyText = current.General.Hotkey;
 
         Text = "設定";
+        Icon = AppIcon.Default;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;

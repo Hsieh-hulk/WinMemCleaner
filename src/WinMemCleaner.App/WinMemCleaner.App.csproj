@@ -10,6 +10,12 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>WinMemCleaner</AssemblyName>
     <RootNamespace>WinMemCleaner.App</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>WinMemCleaner</Product>
+    <Company>WinMemCleaner</Company>
+    <Description>Lightweight Windows memory cleaner and monitor</Description>
+    <Copyright>Copyright (c) 2026 WinMemCleaner</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

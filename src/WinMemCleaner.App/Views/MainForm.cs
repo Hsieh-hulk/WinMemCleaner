@@ -23,6 +23,7 @@ internal sealed class MainForm : Form
     {
         _host = host;
         Text = "WinMemCleaner";
+        Icon = AppIcon.Default;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(520, 600);
         MinimumSize = new Size(480, 520);

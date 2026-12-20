@@ -1,37 +1,25 @@
 using System.Diagnostics;
+using System.Security.Principal;
+using System.Text;
+using WinMemCleaner.Core.Services;
 
 namespace WinMemCleaner.App.Startup;
 
 /// <summary>
 /// Registers a logon task with highest privileges. A HKCU Run entry cannot start a requireAdministrator
-/// program at logon (UAC would block it), so the Task Scheduler is used instead. Never throws.
+/// program at logon (UAC would block it), so the Task Scheduler is used instead. The task is imported from XML
+/// (see <see cref="StartupTaskDefinition"/>) so it has no 72-hour limit and no battery restriction. Never throws.
 /// </summary>
 internal static class StartupTask
 {
     public const string TaskName = "WinMemCleaner";
-    public const string MinimizedArg = "--minimized";
+    public const string MinimizedArg = StartupTaskDefinition.MinimizedArgument;
 
     public static (bool Ok, string Message) SetEnabled(bool enabled)
     {
         try
         {
-            if (enabled)
-            {
-                var exe = Environment.ProcessPath;
-                if (string.IsNullOrEmpty(exe))
-                {
-                    return (false, "無法取得程式路徑");
-                }
-
-                return Run("/Create", "/TN", TaskName, "/TR", $"\"{exe}\" {MinimizedArg}", "/SC", "ONLOGON", "/RL", "HIGHEST", "/F");
-            }
-
-            if (!Exists())
-            {
-                return (true, "工作不存在,無需移除");
-            }
-
-            return Run("/Delete", "/TN", TaskName, "/F");
+            return enabled ? Create() : Delete();
         }
         catch (Exception ex)
         {
@@ -49,6 +37,88 @@ internal static class StartupTask
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Makes the scheduled task match the setting: creates or re-creates it when missing or pointing at another
+    /// path, removes it when the setting is off. Blocking (spawns schtasks): call from a background thread.
+    /// Returns a log line, or null when nothing needed to change. Never throws.
+    /// </summary>
+    public static (bool Ok, string? Message) Reconcile(bool wanted)
+    {
+        try
+        {
+            var query = Run("/Query", "/TN", TaskName, "/XML");
+            if (!wanted)
+            {
+                if (!query.Ok)
+                {
+                    return (true, null);
+                }
+
+                var removed = Delete();
+                return (removed.Ok, removed.Ok ? "開機啟動已關閉,已移除殘留的排程工作" : $"移除殘留排程工作失敗:{removed.Message}");
+            }
+
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe))
+            {
+                return (false, "無法取得程式路徑,略過開機啟動對帳");
+            }
+
+            if (query.Ok
+                && StartupTaskDefinition.TryGetCommand(query.Message, out var command)
+                && StartupTaskDefinition.SamePath(command, exe))
+            {
+                return (true, null);
+            }
+
+            var created = Create();
+            var reason = query.Ok ? "排程工作路徑與目前程式不符" : "排程工作不存在";
+            return (created.Ok, created.Ok ? $"{reason},已重新建立開機啟動工作" : $"{reason},重新建立失敗:{created.Message}");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"開機啟動對帳失敗:{ex.Message}");
+        }
+    }
+
+    private static (bool Ok, string Message) Create()
+    {
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exe))
+        {
+            return (false, "無法取得程式路徑");
+        }
+
+        var xml = StartupTaskDefinition.BuildXml(exe, WindowsIdentity.GetCurrent().Name);
+        var temp = Path.Combine(Path.GetTempPath(), $"WinMemCleaner-task-{Environment.ProcessId}.xml");
+        try
+        {
+            File.WriteAllText(temp, xml, Encoding.Unicode);
+            return Run("/Create", "/TN", TaskName, "/XML", temp, "/F");
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (IOException)
+            {
+                // Best effort: the temp file holds no secrets.
+            }
+        }
+    }
+
+    private static (bool Ok, string Message) Delete()
+    {
+        if (!Exists())
+        {
+            return (true, "工作不存在,無需移除");
+        }
+
+        return Run("/Delete", "/TN", TaskName, "/F");
     }
 
     private static (bool Ok, string Message) Run(params string[] args)

@@ -323,6 +323,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (_appliedStartup is null)
         {
             _appliedStartup = general.StartWithWindows;
+            ReconcileStartupTaskInBackground(general.StartWithWindows);
             return;
         }
 
@@ -347,6 +348,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
         }
     }
+
+    // Fixes a missing or stale logon task (e.g. the exe was moved) without blocking startup. OperationLog is thread-safe.
+    private void ReconcileStartupTaskInBackground(bool wanted) => _ = Task.Run(() =>
+    {
+        var (ok, message) = StartupTask.Reconcile(wanted);
+        if (message is null)
+        {
+            return;
+        }
+
+        if (ok)
+        {
+            _host.Log.Info(message);
+        }
+        else
+        {
+            _host.Log.Warning(message);
+        }
+    });
 
     // SystemEvents thread: only thread-safe calls here.
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
