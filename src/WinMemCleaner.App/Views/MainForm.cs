@@ -25,11 +25,13 @@ internal sealed class MainForm : Form
         Text = "WinMemCleaner";
         Icon = AppIcon.Default;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(520, 600);
-        MinimumSize = new Size(480, 520);
+        ClientSize = new Size(720, 620);
+        MinimumSize = new Size(560, 540);
 
         BuildLayout();
         LoadFromSettings();
+        RestoreSavedBounds(host.Settings.Current.Window);
+        ResizeEnd += (_, _) => SaveBounds();
         foreach (var entry in host.Log.Snapshot())
         {
             AppendLog(entry);
@@ -64,6 +66,51 @@ internal sealed class MainForm : Form
         }
 
         _logList.TopIndex = Math.Max(0, _logList.Items.Count - 1);
+    }
+
+    /// <summary>Remembers the current position and size (call before hiding or closing the window).</summary>
+    public void SaveBounds()
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        var normal = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        _host.SaveWindow(new WindowSettings
+        {
+            X = normal.X,
+            Y = normal.Y,
+            Width = normal.Width,
+            Height = normal.Height,
+            Maximized = WindowState == FormWindowState.Maximized,
+        });
+    }
+
+    private void RestoreSavedBounds(WindowSettings? saved)
+    {
+        if (saved is null)
+        {
+            return;
+        }
+
+        var rect = new Rectangle(saved.X, saved.Y, saved.Width, saved.Height);
+        var onScreen = Screen.AllScreens.Any(screen =>
+        {
+            var overlap = Rectangle.Intersect(screen.WorkingArea, rect);
+            return overlap.Width >= 100 && overlap.Height >= 50;
+        });
+        if (!onScreen)
+        {
+            return;
+        }
+
+        StartPosition = FormStartPosition.Manual;
+        Bounds = rect;
+        if (saved.Maximized)
+        {
+            WindowState = FormWindowState.Maximized;
+        }
     }
 
     /// <summary>Re-reads clean actions from settings (e.g. after the tray menu changed the mode).</summary>
@@ -175,6 +222,8 @@ internal sealed class MainForm : Form
         _resultLabel.Text = "最近一次清理:尚未清理";
         _resultLabel.Margin = new Padding(3, 10, 3, 4);
         root.Controls.Add(_resultLabel, 0, 3);
+        root.SizeChanged += (_, _) =>
+            _resultLabel.MaximumSize = new Size(Math.Max(100, root.ClientSize.Width - root.Padding.Horizontal - 8), 0);
 
         var bottom = new Panel { Dock = DockStyle.Fill };
         _logList.Dock = DockStyle.Fill;

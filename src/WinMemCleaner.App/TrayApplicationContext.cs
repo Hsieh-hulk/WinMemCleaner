@@ -213,6 +213,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         // Closing the window only hides it; the app exits from the tray menu.
+        _mainForm.SaveBounds();
         e.Cancel = true;
         _mainForm.Hide();
     }

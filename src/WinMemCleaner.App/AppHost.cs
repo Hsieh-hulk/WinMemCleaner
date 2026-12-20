@@ -132,6 +132,16 @@ internal sealed class AppHost : IDisposable
         SettingsApplied?.Invoke(current);
     }
 
+    /// <summary>Persists the main window geometry only; does not re-apply hotkeys, startup task or auto-clean.</summary>
+    public void SaveWindow(WindowSettings window)
+    {
+        Settings.Update(Settings.Current with { Window = window });
+        if (!Settings.Save())
+        {
+            Log.Error($"無法儲存視窗位置:{Settings.LastSaveError}");
+        }
+    }
+
     public void Dispose()
     {
         Monitor.Stop();

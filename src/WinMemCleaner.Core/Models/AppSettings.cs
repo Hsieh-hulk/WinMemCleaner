@@ -43,6 +43,33 @@ public sealed record GeneralSettings
         : this with { Hotkey = Presentation.Hotkey.Default.ToString() };
 }
 
+/// <summary>Last position and size of the main window (outer bounds in pixels, restore bounds when maximized).</summary>
+public sealed record WindowSettings
+{
+    public const int MinSize = 300;
+    public const int MaxSize = 20000;
+    public const int MaxCoordinate = 100000;
+
+    public int X { get; init; }
+
+    public int Y { get; init; }
+
+    public int Width { get; init; }
+
+    public int Height { get; init; }
+
+    public bool Maximized { get; init; }
+
+    /// <summary>Returns null when the stored geometry is not plausible, so the default placement is used instead.</summary>
+    public WindowSettings? Sanitize() =>
+        Width is < MinSize or > MaxSize
+        || Height is < MinSize or > MaxSize
+        || Math.Abs(X) > MaxCoordinate
+        || Math.Abs(Y) > MaxCoordinate
+            ? null
+            : this;
+}
+
 public sealed record AppSettings
 {
     public const int MinPollIntervalMs = 1000;
@@ -58,6 +85,9 @@ public sealed record AppSettings
     public AutoCleanSettings AutoClean { get; init; } = new();
 
     public GeneralSettings General { get; init; } = new();
+
+    /// <summary>Null until the user has moved or resized the main window.</summary>
+    public WindowSettings? Window { get; init; }
 
     /// <summary>User-added exclusions only; built-in defaults are never persisted.</summary>
     public IReadOnlyList<string> UserExclusions { get; init; } = Array.Empty<string>();
@@ -89,6 +119,7 @@ public sealed record AppSettings
             PollIntervalMs = Math.Clamp(PollIntervalMs, MinPollIntervalMs, MaxPollIntervalMs),
             AutoClean = (AutoClean ?? new AutoCleanSettings()).Sanitize(),
             General = (General ?? new GeneralSettings()).Sanitize(),
+            Window = Window?.Sanitize(),
             UserExclusions = names,
         };
     }

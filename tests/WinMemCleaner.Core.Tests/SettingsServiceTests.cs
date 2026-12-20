@@ -85,6 +85,46 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Window_DefaultsToNull_AndOldFilesWithoutItStillLoad()
+    {
+        File.WriteAllText(FilePath(), "{ \"PollIntervalMs\": 1200 }");
+        var service = Create();
+
+        var settings = service.Load();
+
+        Assert.Null(settings.Window);
+        Assert.Equal(1200, settings.PollIntervalMs);
+    }
+
+    [Fact]
+    public void Window_SaveThenLoad_RoundTrips()
+    {
+        var window = new WindowSettings { X = 120, Y = -30, Width = 800, Height = 650, Maximized = true };
+        var service = Create();
+        service.Update(AppSettings.Default with { Window = window });
+        Assert.True(service.Save());
+
+        var loaded = Create().Load();
+
+        Assert.Equal(window, loaded.Window);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(0, 0, 100, 100)]
+    [InlineData(0, 0, -800, 600)]
+    [InlineData(0, 0, 800, 99999)]
+    [InlineData(1_000_000, 0, 800, 600)]
+    public void Window_ImplausibleGeometry_IsDroppedByUpdate(int x, int y, int width, int height)
+    {
+        var service = Create();
+
+        service.Update(AppSettings.Default with { Window = new WindowSettings { X = x, Y = y, Width = width, Height = height } });
+
+        Assert.Null(service.Current.Window);
+    }
+
+    [Fact]
     public void Load_BinaryGarbage_FallsBackToDefaults()
     {
         File.WriteAllBytes(FilePath(), new byte[] { 0xFF, 0xFE, 0x00, 0x9C, 0x01 });
