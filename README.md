@@ -15,6 +15,16 @@
 - .NET 10 Desktop Runtime(或使用 self-contained 版本)
 - 需要系統管理員權限(清理 Standby/系統快取所需)
 
+## 安裝
+建議使用安裝程式 `WinMemCleaner-Setup-<版本>.exe`(於 GitHub Releases 下載):
+- 預設安裝到 `C:\Program Files\WinMemCleaner`。本程式會以系統管理員身分執行並於登入時自動啟動,**務必安裝在只有管理員能寫入的位置**;若他人能替換 exe,就等於取得系統管理員權限。
+- 選擇其他資料夾時,安裝程式會要求你確認該資料夾僅限管理員寫入;選在使用者目錄(下載、桌面等)底下會出現強烈警告。
+- 解除安裝會一併移除開機啟動的排程工作,並詢問是否刪除設定與記錄。
+
+免安裝的 zip 僅供進階使用者:請解壓縮到 `C:\Program Files` 這類僅限管理員寫入的位置,**不要**放在下載資料夾或桌面再啟用開機啟動。
+
+下載後請用 `SHA256SUMS.txt` 核對雜湊值。
+
 ## 建置與測試
 ```powershell
 dotnet build WinMemCleaner.sln
