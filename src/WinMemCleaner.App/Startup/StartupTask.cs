@@ -86,11 +86,13 @@ internal static class StartupTask
 
         var xml = StartupTaskDefinition.BuildXml(exe, WindowsIdentity.GetCurrent().Name);
         // The task runs elevated, so the XML must not sit where a non-elevated process could swap it between
-        // write and import: use a fresh directory only Administrators/SYSTEM can touch, plus a random file name.
+        // write and import: use a fresh, unguessable directory only Administrators/SYSTEM can touch. It lives
+        // directly under %SystemRoot%\Temp (standard users can create there but cannot delete or rename entries
+        // they do not own), not under a parent a standard user could have pre-created (e.g. in %ProgramData%).
         var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "WinMemCleaner",
-            "tmp-" + Guid.NewGuid().ToString("N"));
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "Temp",
+            "WinMemCleaner-" + Guid.NewGuid().ToString("N"));
         try
         {
             CreateAdminOnlyDirectory(directory);
@@ -125,7 +127,7 @@ internal static class StartupTask
                 AccessControlType.Allow));
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        // Created atomically with the protected ACL (the name is a fresh GUID, so it never pre-exists).
         FileSystemAclExtensions.Create(new DirectoryInfo(path), security);
     }
 

@@ -5,6 +5,9 @@ using System.Runtime.Versioning;
 using System.Security.Principal;
 using WinMemCleaner.Core.Models;
 
+// Resolve every P/Invoke in this assembly from System32 only, never from the app folder or PATH.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace WinMemCleaner.Core.Native;
 
 /// <summary>The only place in the solution that calls Win32/NT APIs.</summary>

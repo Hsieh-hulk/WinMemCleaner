@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
 
+// Resolve every P/Invoke in this assembly from System32 only, never from the app folder or PATH.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace WinMemCleaner.App.Interop;
 
 /// <summary>

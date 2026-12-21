@@ -40,6 +40,7 @@ ConfirmOtherFolder=You chose a folder outside Program Files:%n%n%1%n%nIs this fo
 ConfirmUserFolder=This folder is inside your user profile:%n%n%1%n%nAny program running as you can replace the exe here and then gain administrator rights at next logon. Strongly recommended: choose C:\Program Files.%n%n此資料夾位於你的使用者目錄,以你身分執行的任何程式都能替換 exe,下次登入即取得系統管理員權限。強烈建議改用 C:\Program Files。%n%nInstall here anyway?
 DesktopIcon=Create a &desktop shortcut
 LaunchApp=Launch WinMemCleaner
+NoRuntime=The .NET 10 Desktop Runtime (x64) was not found. WinMemCleaner will not start without it.%n%nInstall it from https://dotnet.microsoft.com/download/dotnet/10.0 (".NET Desktop Runtime", x64) and run this setup again, or continue now and install it afterwards.%n%n找不到 .NET 10 Desktop Runtime (x64),沒有它 WinMemCleaner 無法啟動。建議先安裝後再執行本安裝程式,或先繼續安裝、之後再補裝。%n%nContinue anyway?
 RemoveSettings=Also delete your settings and logs (%%AppData%%\WinMemCleaner)?
 
 [Tasks]
@@ -59,10 +60,28 @@ Name: "{autodesktop}\WinMemCleaner"; Filename: "{app}\WinMemCleaner.exe"; Tasks:
 Filename: "{app}\WinMemCleaner.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; Remove the elevated logon task so it does not point at a deleted exe.
+; Stop the running tray app first so its exe is not locked, then remove the elevated logon task.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM WinMemCleaner.exe"; Flags: runhidden; RunOnceId: "StopApp"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN WinMemCleaner /F"; Flags: runhidden; RunOnceId: "DelStartupTask"
 
 [Code]
+function HasDesktopRuntime10: Boolean;
+var
+  Found: TFindRec;
+begin
+  // Runtimes (installer or SDK) live under <Program Files>\dotnet\shared; the registry is not populated by every install type.
+  Result := FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\10.*'), Found);
+  if Result then
+    FindClose(Found);
+end;
+
+function InitializeSetup: Boolean;
+begin
+  Result := True;
+  if (not HasDesktopRuntime10) and (not WizardSilent) then
+    Result := MsgBox(CustomMessage('NoRuntime'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+end;
+
 function IsUnder(const Path, Root: string): Boolean;
 var
   P, R: string;

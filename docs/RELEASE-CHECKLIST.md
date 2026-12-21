@@ -10,6 +10,14 @@
 - [x] 手動:解壓到全新資料夾後啟動:新圖示正常(使用者確認 2026-12-20)
 - [x] 手動:匯入非設定檔 JSON 被拒絕、匯出成功有提示、縮小留工作列/X 收系統匣(使用者確認 2026-12-20)
 
+## 階段 1b:安裝程式(系統管理員,於測試機或可還原的環境)
+- [ ] `WinMemCleaner-Setup-<版本>.exe`:預設路徑為 `C:\Program Files\WinMemCleaner`,選資料夾頁顯示管理員專用提醒
+- [ ] 選 `D:\Tools` 這類非 Program Files 路徑 → 出現確認視窗(預設「否」);選 `C:\Users\...` → 出現強烈警告
+- [ ] 在沒有 .NET 10 Desktop Runtime 的環境執行 → 出現警告且可選擇繼續
+- [ ] 安裝後啟動,於設定勾選開機啟動 → `schtasks /Query /TN WinMemCleaner` 存在,且 `C:\Windows\Temp` 沒有殘留 `WinMemCleaner-*` 目錄
+- [ ] 以相同版本覆蓋安裝(程式執行中)可成功;解除安裝會結束程式、移除排程工作,並詢問是否刪除設定
+- [ ] 解除安裝後 `C:\Program Files\WinMemCleaner` 已不存在、`schtasks /Query /TN WinMemCleaner` 查無工作
+
 ## 階段 2:設定與邊界(App 已啟動)
 - [ ] 匯入/匯出對話框:取消、壞檔、不可寫位置的提示(M4 §3 標「手動」項)
 - [ ] settings.json 改亂碼後啟動 → 回預設、不閃退(M4 §4)
