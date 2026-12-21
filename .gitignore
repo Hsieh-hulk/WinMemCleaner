@@ -3,3 +3,5 @@ obj/
 .vs/
 *.user
 artifacts/
+CLAUDE.md
+docs/PLAN.md

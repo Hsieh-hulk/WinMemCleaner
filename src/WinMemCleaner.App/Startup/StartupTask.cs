@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using WinMemCleaner.Core.Services;
@@ -84,9 +85,16 @@ internal static class StartupTask
         }
 
         var xml = StartupTaskDefinition.BuildXml(exe, WindowsIdentity.GetCurrent().Name);
-        var temp = Path.Combine(Path.GetTempPath(), $"WinMemCleaner-task-{Environment.ProcessId}.xml");
+        // The task runs elevated, so the XML must not sit where a non-elevated process could swap it between
+        // write and import: use a fresh directory only Administrators/SYSTEM can touch, plus a random file name.
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "WinMemCleaner",
+            "tmp-" + Guid.NewGuid().ToString("N"));
         try
         {
+            CreateAdminOnlyDirectory(directory);
+            var temp = Path.Combine(directory, "task.xml");
             File.WriteAllText(temp, xml, Encoding.Unicode);
             return Run("/Create", "/TN", TaskName, "/XML", temp, "/F");
         }
@@ -94,13 +102,31 @@ internal static class StartupTask
         {
             try
             {
-                File.Delete(temp);
+                Directory.Delete(directory, recursive: true);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Best effort: the temp file holds no secrets.
+                // Best effort: the directory is admin-only and holds no secrets.
             }
         }
+    }
+
+    private static void CreateAdminOnlyDirectory(string path)
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var sid in new[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid })
+        {
+            security.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(sid, null),
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        FileSystemAclExtensions.Create(new DirectoryInfo(path), security);
     }
 
     private static (bool Ok, string Message) Delete()
