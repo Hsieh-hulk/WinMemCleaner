@@ -241,16 +241,16 @@ internal sealed class MainForm : Form
         root.Controls.Add(usage, 0, 2);
 
         var actions = new SectionPanel("清理項目") { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 0) };
-        var actionLayout = new FlowLayoutPanel
+        var actionLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
+            ColumnCount = 1,
             AutoSize = true,
         };
+        actionLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         foreach (var action in CleanPresets.SingleActions)
         {
-            var box = new ToggleBox { Text = CleanPresets.DisplayName(action), Margin = new Padding(0, 3, 0, 3) };
+            var box = new ToggleBox { Text = CleanPresets.DisplayName(action), Margin = new Padding(0, 3, 0, 3), Anchor = AnchorStyles.Left };
             if (action == CleanActions.ProcessWorkingSets)
             {
                 box.Text += "(程式再次使用時需重新載入,可能短暫變慢)";
@@ -262,6 +262,7 @@ internal sealed class MainForm : Form
         }
 
         _modeLabel.AutoSize = true;
+        _modeLabel.Anchor = AnchorStyles.Left;
         _modeLabel.Margin = new Padding(0, 10, 3, 8);
         _modeLabel.Font = Theme.Ui(10f);
         _modeLabel.ForeColor = Theme.Emerald400;
@@ -273,7 +274,21 @@ internal sealed class MainForm : Form
         Theme.StyleButton(_cleanButton, primary: true);
         _cleanButton.Font = Theme.Ui(12f, FontStyle.Bold);
         _cleanButton.Click += (_, _) => CleanRequested?.Invoke();
-        actionLayout.Controls.Add(_cleanButton);
+
+        var infoButton = new Button { Text = "ⓘ 項目說明", Size = new Size(140, 44), Margin = new Padding(0), Anchor = AnchorStyles.Right };
+        Theme.StyleButton(infoButton);
+        infoButton.Click += (_, _) =>
+        {
+            using var dialog = new CleanInfoForm();
+            dialog.ShowDialog(this);
+        };
+
+        var buttonRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, AutoSize = true, Margin = new Padding(0) };
+        buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        buttonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        buttonRow.Controls.Add(_cleanButton, 0, 0);
+        buttonRow.Controls.Add(infoButton, 1, 0);
+        actionLayout.Controls.Add(buttonRow);
         actions.Controls.Add(actionLayout);
         root.Controls.Add(actions, 0, 3);
 

@@ -19,6 +19,18 @@ public class UsageLevelClassifierTests
         Assert.Equal(expected, UsageLevelClassifier.Classify(percent));
 }
 
+public class CleanPresetsDescribeTests
+{
+    [Fact]
+    public void Describe_CoversEverySingleAction() =>
+        Assert.All(CleanPresets.SingleActions, action =>
+        {
+            var info = CleanPresets.Describe(action);
+            Assert.False(string.IsNullOrWhiteSpace(info.Scope));
+            Assert.False(string.IsNullOrWhiteSpace(info.Impact));
+        });
+}
+
 public class ByteFormatterTests
 {
     [Theory]
