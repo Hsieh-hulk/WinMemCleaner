@@ -14,6 +14,7 @@
 - [ ] `WinMemCleaner-Setup-<版本>.exe`:預設路徑為 `C:\Program Files\WinMemCleaner`,選資料夾頁顯示管理員專用提醒
 - [ ] 選 `D:\Tools` 這類非 Program Files 路徑 → 出現確認視窗(預設「否」);選 `C:\Users\...` → 出現強烈警告
 - [ ] 在沒有 .NET 10 Desktop Runtime 的環境執行 → 出現警告且可選擇繼續
+- [ ] 安裝結束頁勾選「Launch WinMemCleaner」→ 跳出 UAC 後程式正常啟動(不可出現 code 740)
 - [ ] 安裝後啟動,於設定勾選開機啟動 → `schtasks /Query /TN WinMemCleaner` 存在,且 `C:\Windows\Temp` 沒有殘留 `WinMemCleaner-*` 目錄
 - [ ] 以相同版本覆蓋安裝(程式執行中)可成功;解除安裝會結束程式、移除排程工作,並詢問是否刪除設定
 - [ ] 解除安裝後 `C:\Program Files\WinMemCleaner` 已不存在、`schtasks /Query /TN WinMemCleaner` 查無工作

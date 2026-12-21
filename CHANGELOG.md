@@ -10,4 +10,4 @@
 - Startup via scheduled task (elevated, no UAC prompt), reconciled on launch
 - Startup task XML is staged in a fresh admin-only directory under %SystemRoot%\Temp (random name, removed after import) instead of the user %TEMP%, so a non-elevated process cannot swap it before import
 - All P/Invokes resolve from System32 only (DefaultDllImportSearchPaths)
-- Inno Setup installer (`installer/WinMemCleaner.iss`): defaults to Program Files, warns and asks for confirmation when another folder is chosen, warns when the .NET 10 Desktop Runtime is missing, stops the app and removes the startup task on uninstall
+- Inno Setup installer (`installer/WinMemCleaner.iss`): defaults to Program Files, warns and asks for confirmation when another folder is chosen, warns when the .NET 10 Desktop Runtime is missing, launches the elevated app after install through ShellExecute (UAC prompt) instead of failing with error 740, stops the app and removes the startup task on uninstall

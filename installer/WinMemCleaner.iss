@@ -57,7 +57,7 @@ Name: "{group}\Uninstall WinMemCleaner"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\WinMemCleaner"; Filename: "{app}\WinMemCleaner.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\WinMemCleaner.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\WinMemCleaner.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent shellexec
 
 [UninstallRun]
 ; Stop the running tray app first so its exe is not locked, then remove the elevated logon task.
