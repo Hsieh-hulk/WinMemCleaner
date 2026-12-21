@@ -1,6 +1,10 @@
-<img src="assets/icon-1024.png" alt="WinMemCleaner logo" width="96" align="right">
+<p align="center">
+  <img src="assets/icon-1024.png" alt="WinMemCleaner logo" width="128">
+</p>
 
-# WinMemCleaner
+<h1 align="center">WinMemCleaner</h1>
+
+<p align="center"><b>繁體中文</b> | <a href="README.en.md">English</a></p>
 
 輕量級 Windows 記憶體清理與監控工具(C# / .NET 10 / WinForms)。
 
@@ -23,7 +27,19 @@
 
 免安裝的 zip 僅供進階使用者:請解壓縮到 `C:\Program Files` 這類僅限管理員寫入的位置,**不要**放在下載資料夾或桌面再啟用開機啟動。
 
-下載後請用 `SHA256SUMS.txt` 核對雜湊值。
+### 核對下載檔案是否完整(選用,建議)
+Release 頁面除了安裝程式,還附有一個 `WinMemCleaner-<版本>-win-x64.SHA256SUMS.txt`。它記錄了每個檔案的「SHA-256 雜湊值」(可以想成檔案的指紋)。自己算出下載檔案的指紋,和它比對,若完全相同,就代表檔案沒有損毀、也沒有被中途換掉。
+
+1. 把安裝程式(例如 `WinMemCleaner-Setup-1.0.0.exe`)和 `.SHA256SUMS.txt` 都下載到同一個資料夾(例如「下載」)。
+2. 在該資料夾的空白處按右鍵,選「在終端機中開啟」(或「在此處開啟 PowerShell 視窗」)。
+3. 貼上下面指令,按 Enter(檔名請換成你實際下載的檔名):
+   ```powershell
+   Get-FileHash .\WinMemCleaner-Setup-1.0.0.exe -Algorithm SHA256
+   ```
+4. 畫面會顯示一串英數字(`Hash` 欄位)。用記事本打開 `.SHA256SUMS.txt`,找到同一個檔名那一行,行首也有一串英數字。
+5. 兩串相同(大小寫不分)=檔案正常,可以安裝;只要有任何一個字不同,請**不要執行**,刪除後重新下載,仍不同請到 GitHub 回報。
+
+`.SHA256SUMS.txt` 每行的格式是 `雜湊值  檔名`。zip 版也一樣,把指令中的檔名換成 zip 的檔名即可。
 
 ## 建置與測試
 ```powershell
